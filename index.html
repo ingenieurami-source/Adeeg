@@ -89,6 +89,7 @@ a{color:var(--pri)}
 .chip{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:9px 14px;font-size:15px;font-weight:500}
 .opts{display:grid;gap:10px;margin:10px 0}
 .opt{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:16px;padding:12px 14px}
+.opt:disabled{opacity:.6;cursor:default}
 .opt.sel{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 8%,var(--bg))}
 .opt .vi{grid-row:span 2;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
 .opt .vi svg{width:28px;height:28px}
@@ -205,10 +206,22 @@ const PLACES = [
   { id: 'nagad', fr: 'Gare de Nagad', en: 'Nagad railway station', lat: 11.5234, lng: 43.1281 }
 ];
 
+// Les bajaaj ne circulent qu'à Balbala. Même contour que app.in_balbala sur le serveur.
+const BALBALA = [[11.5800, 43.0600], [11.5800, 43.0920], [11.5775, 43.1025], [11.5757, 43.1145], [11.5698, 43.1222], [11.5686, 43.1270], [11.5665, 43.1291], [11.5610, 43.1338], [11.5543, 43.1402], [11.5488, 43.1411], [11.5442, 43.1389], [11.5398, 43.1326], [11.5345, 43.1250], [11.5220, 43.1200], [11.5220, 43.0600]];
+function inBalbala(p) {
+  if (!p) return false;
+  let inside = false;
+  for (let i = 0, j = BALBALA.length - 1; i < BALBALA.length; j = i++) {
+    const [yi, xi] = BALBALA[i], [yj, xj] = BALBALA[j];
+    if ((yi > p.lat) !== (yj > p.lat) && p.lng < (xj - xi) * (p.lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 // ---------- Textes FR / EN ----------
 const T = {
   fr: {
-    tagline: 'Votre taxi ou bajaaj, au juste prix, partout à Djibouti.', pilot: 'Version pilote',
+    tagline: 'Taxi dans tout Djibouti, bajaaj à Balbala, au juste prix.', pilot: 'Version pilote',
     choosePassenger: 'Je cherche une course', choosePassengerSub: 'Taxi ou bajaaj, prix affiché avant de commander',
     chooseDriver: 'Je suis chauffeur', chooseDriverSub: 'Recevez des courses près de vous',
     pilotNote: 'Version pilote : le paiement se fait en espèces au chauffeur. Le paiement Waafi arrivera ensuite.',
@@ -225,6 +238,7 @@ const T = {
     setPickup: 'Touchez la carte là où vous êtes.', setMyPos: 'Touchez la carte là où se trouve votre véhicule.', cancelShort: 'Annuler',
     pickupSet: 'Départ mis à jour', useGps: 'Utiliser mon GPS',
     online: '{n} en ligne · ~{m} min', noneOnline: 'Aucun en ligne pour l’instant',
+    bajZone: 'Seulement à l’intérieur de Balbala', bajDriver: 'Les bajaaj circulent uniquement à Balbala : Adeeg ne vous propose que des courses à l’intérieur de Balbala.', bajOut: 'Vous êtes hors de Balbala. Revenez dans la zone verte pour recevoir des courses.', e_BAJAAJ_ZONE: 'Les bajaaj circulent uniquement à Balbala. Choisissez un taxi.',
     notePh: 'Repère pour le chauffeur (facultatif)', cash: 'Paiement en espèces au chauffeur',
     order: 'Commander · {p}', ordering: 'Envoi…',
     searching: 'Recherche du chauffeur le plus proche…', offeredTo: 'Course proposée à un chauffeur · {s} s',
@@ -239,7 +253,7 @@ const T = {
     found: 'Chauffeur trouvé !',
     history: 'Mes courses', noHistory: 'Aucune course pour l’instant.', st_completed: 'Terminée', st_cancelled: 'Annulée', st_no_driver: 'Sans chauffeur',
     menuProfile: 'Changer de profil', menuLang: 'English', menuHelp: 'Comment ça marche', menuCode: 'Code du compte', close: 'Fermer',
-    help: 'Le passager choisit sa destination et voit le prix avant de commander. Le prix se calcule depuis sa position. La course est proposée au chauffeur libre le plus proche, qui a 15 secondes pour accepter ; sinon elle passe au suivant. Pendant ce pilote, le passager paie en espèces et le chauffeur garde tout le prix de la course.',
+    help: 'Le passager choisit sa destination et voit le prix avant de commander. Le prix se calcule depuis sa position. La course est proposée au chauffeur libre le plus proche, qui a 15 secondes pour accepter ; sinon elle passe au suivant. Les bajaaj circulent uniquement à Balbala : ailleurs, l’app propose un taxi. Pendant ce pilote, le passager paie en espèces et le chauffeur garde tout le prix de la course.',
     feeTitle: 'Combien paie le chauffeur ?', feeRule: 'Aucune commission sur vos courses. Les 30 premiers jours sont gratuits. Ensuite : 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj, seulement les jours où vous terminez au moins une course.',
     pending: 'Compte en attente de validation', pendingSub: 'L’équipe Adeeg doit vérifier votre véhicule avant votre première course. Donnez-lui ce code :',
     suspended: 'Compte suspendu', suspendedSub: 'Contactez l’équipe Adeeg.',
@@ -260,7 +274,7 @@ const T = {
     e_generic: 'Un problème est survenu. Réessayez.'
   },
   en: {
-    tagline: 'Your taxi or bajaaj, at a fair price, anywhere in Djibouti.', pilot: 'Pilot version',
+    tagline: 'Taxis across Djibouti, bajaaj in Balbala, at a fair price.', pilot: 'Pilot version',
     choosePassenger: 'I need a ride', choosePassengerSub: 'Taxi or bajaaj, price shown before you order',
     chooseDriver: 'I’m a driver', chooseDriverSub: 'Get rides near you',
     pilotNote: 'Pilot version: pay the driver in cash. Waafi payment comes next.',
@@ -277,6 +291,7 @@ const T = {
     setPickup: 'Tap the map where you are.', setMyPos: 'Tap the map where your vehicle is.', cancelShort: 'Cancel',
     pickupSet: 'Pickup updated', useGps: 'Use my GPS',
     online: '{n} online · ~{m} min', noneOnline: 'None online right now',
+    bajZone: 'Only within Balbala', bajDriver: 'Bajaaj may only drive in Balbala: Adeeg only offers you rides within Balbala.', bajOut: 'You are outside Balbala. Go back to the green area to receive rides.', e_BAJAAJ_ZONE: 'Bajaaj may only drive in Balbala. Choose a taxi.',
     notePh: 'Landmark for the driver (optional)', cash: 'Pay the driver in cash',
     order: 'Order · {p}', ordering: 'Sending…',
     searching: 'Finding the nearest driver…', offeredTo: 'Ride offered to a driver · {s} s',
@@ -291,7 +306,7 @@ const T = {
     found: 'Driver found!',
     history: 'My rides', noHistory: 'No rides yet.', st_completed: 'Completed', st_cancelled: 'Cancelled', st_no_driver: 'No driver',
     menuProfile: 'Switch profile', menuLang: 'Français', menuHelp: 'How it works', menuCode: 'Account code', close: 'Close',
-    help: 'The passenger picks a destination and sees the price before ordering. The price is measured from the passenger’s location. The ride goes to the nearest free driver, who has 15 seconds to accept; otherwise it moves to the next one. During this pilot the passenger pays in cash and the driver keeps the full fare.',
+    help: 'The passenger picks a destination and sees the price before ordering. The price is measured from the passenger’s location. The ride goes to the nearest free driver, who has 15 seconds to accept; otherwise it moves to the next one. Bajaaj may only drive in Balbala: elsewhere the app offers a taxi. During this pilot the passenger pays in cash and the driver keeps the full fare.',
     feeTitle: 'What does the driver pay?', feeRule: 'No commission on your rides. The first 30 days are free. After that: 200 FDJ a day for a taxi, 100 FDJ for a bajaaj, only on days when you complete at least one ride.',
     pending: 'Account awaiting approval', pendingSub: 'The Adeeg team must check your vehicle before your first ride. Give them this code:',
     suspended: 'Account suspended', suspendedSub: 'Please contact the Adeeg team.',
@@ -454,6 +469,8 @@ function drawMap() {
   const add = (ll, icon) => L.marker(ll, { icon, keyboard: false, interactive: false }).addTo(layer);
   const line = (a, b, color) => L.polyline([a, b], { color, weight: 4, dashArray: '8 8', opacity: .85, interactive: false }).addTo(layer);
   const me = myPos();
+  const isBaj = S.mode === 'driver' ? !!(S.me && S.me.driver && S.me.driver.vehicle === 'bajaaj') : S.mode === 'passenger' && !!S.dest && S.vehicle === 'bajaaj';
+  if (isBaj) L.polygon(BALBALA, { color: '#12a02b', weight: 2, fillColor: '#12a02b', fillOpacity: .08, interactive: false }).addTo(layer);
   if (S.mode === 'passenger') {
     const r = rideLocksPickup() ? S.ride : null;
     if (r) {
@@ -567,8 +584,13 @@ function viewPassenger() {
   }
   const p = myPos();
   const k = p ? tripKm(p, S.dest) : null;
-  const opt = v => `<button class="opt${S.vehicle === v ? ' sel' : ''}" data-act="veh" data-v="${v}" aria-pressed="${S.vehicle === v}"><span class="vi ${v}">${SVG[v]}</span><b>${esc(t(v))}</b><span class="pr" id="pr-${v}">${k != null ? esc(fdj(price(v, k))) : '–'}</span><small id="av-${v}">${esc(avail(v))}</small></button>`;
-  return { key: 'quote:' + lang + ':' + S.vehicle + ':' + S.dest.lat + ',' + S.dest.lng + ':' + !!p + ':' + S.ordering + ':' + S.orderErr, html: `
+  // Bajaaj : départ et arrivée à Balbala seulement (le serveur vérifie aussi)
+  const bajOk = inBalbala(S.dest) && (!p || inBalbala(p));
+  if (!bajOk && S.vehicle === 'bajaaj') S.vehicle = 'taxi';
+  const opt = v => v === 'bajaaj' && !bajOk
+    ? `<button class="opt" disabled><span class="vi bajaaj">${SVG.bajaaj}</span><b>${esc(t('bajaaj'))}</b><span class="pr">–</span><small>${esc(t('bajZone'))}</small></button>`
+    : `<button class="opt${S.vehicle === v ? ' sel' : ''}" data-act="veh" data-v="${v}" aria-pressed="${S.vehicle === v}"><span class="vi ${v}">${SVG[v]}</span><b>${esc(t(v))}</b><span class="pr" id="pr-${v}">${k != null ? esc(fdj(price(v, k))) : '–'}</span><small id="av-${v}">${esc(avail(v))}</small></button>`;
+  return { key: 'quote:' + lang + ':' + S.vehicle + ':' + S.dest.lat + ',' + S.dest.lng + ':' + !!p + ':' + bajOk + ':' + S.ordering + ':' + S.orderErr, html: `
     <div class="trip">${pickupLine(true)}<div class="pt"><span class="dot b"></span><div><small>${esc(t('to'))}</small><b>${esc(S.dest.label)}</b></div><button data-act="clear-dest">${esc(t('change'))}</button></div></div>
     <div class="opts">${opt('taxi')}${opt('bajaaj')}</div>
     <p class="meta" id="kmMeta">${k != null ? esc(num1(k)) + ' km · ' : ''}${esc(t('cash'))}</p>
@@ -617,9 +639,11 @@ function viewDriver() {
   const td = S.today || { rides: 0, earned: 0, fee: 0 };
   const isFree = d.free_until && djToday() <= d.free_until;
   const on = S.wantOnline;
-  return { key: 'didle:' + lang + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + td.fee + ':' + S.due + ':' + isFree, html: `
+  const baj = d.vehicle === 'bajaaj', out = baj && !!myPos() && !inBalbala(myPos());
+  return { key: 'didle:' + lang + ':' + baj + ':' + out + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + td.fee + ':' + S.due + ':' + isFree, html: `
     <h2><span class="led${S.online ? ' on' : ''}"></span>${esc(S.online ? t('isOnline') : t('isOffline'))}</h2>
     <p class="hint">${esc(myPos() ? t('keepOpen') : t('needPos'))}</p>
+    ${baj ? `<p class="${out ? 'err' : 'hint'}">${esc(t(out ? 'bajOut' : 'bajDriver'))}</p>` : ''}
     <button class="cta ${on ? 'grey' : 'green'}" data-act="${on ? 'go-offline' : 'go-online'}">${esc(on ? t('goOffline') : t('goOnline'))}</button>
     ${!myPos() ? `<button class="ghost" data-act="set-mypos">${esc(t('setMyPos'))}</button>` : ''}
     <div class="stats"><div class="stat"><b>${esc(td.rides)}</b><small>${esc(t('rides'))}</small></div><div class="stat"><b>${esc(fdj(td.earned))}</b><small>${esc(t('earned'))}</small></div><div class="stat"><b>${esc(isFree ? t('free') : fdj(td.fee))}</b><small>${esc(t('feeToday'))}</small></div></div>
@@ -693,6 +717,7 @@ function regForm(role) {
       <label class="f" for="fName">${esc(t('name'))}</label><input class="inp" id="fName" autocomplete="name" maxlength="40" value="${esc(me.name || '')}" required>
       <label class="f" for="fPhone">${esc(t('phone'))}</label><div class="phone"><span>+253</span><input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="${esc(t('phonePh'))}" value="${esc(phone)}" required></div>
       ${role === 'driver' ? `<label class="f">${esc(t('vehicle'))}</label><div class="seg" id="fVeh"><button type="button" data-v="taxi" class="${(d.vehicle || 'taxi') === 'taxi' ? 'sel' : ''}"><span class="vi taxi" style="width:32px;height:32px;border-radius:9px;display:grid;place-items:center">${SVG.taxi}</span>${esc(t('taxi'))}</button><button type="button" data-v="bajaaj" class="${d.vehicle === 'bajaaj' ? 'sel' : ''}"><span class="vi bajaaj" style="width:32px;height:32px;border-radius:9px;display:grid;place-items:center">${SVG.bajaaj}</span>${esc(t('bajaaj'))}</button></div>
+      <p class="hint" id="bajNote" ${d.vehicle === 'bajaaj' ? '' : 'hidden'}>${esc(t('bajDriver'))}</p>
       <label class="f" for="fPlate">${esc(t('plate'))}</label><input class="inp" id="fPlate" maxlength="15" autocapitalize="characters" placeholder="${esc(t('platePh'))}" value="${esc(d.plate || '')}">
       <label class="f" for="fModel">${esc(t('model'))}</label><input class="inp" id="fModel" maxlength="40" placeholder="${esc(t('modelPh'))}" value="${esc(d.model || '')}">
       <div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(t('feeRule'))}</div>` : ''}
@@ -701,7 +726,7 @@ function regForm(role) {
       <button class="cta" id="regBtn" type="submit">${esc(t('continue'))}</button>
     </form>`, 'reg');
   const veh = $('fVeh');
-  if (veh) veh.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; veh.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); });
+  if (veh) veh.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; veh.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); $('bajNote').hidden = b.dataset.v !== 'bajaaj'; });
   $('regForm').addEventListener('submit', async e => {
     e.preventDefault();
     const err = $('regErr'), btn = $('regBtn');
@@ -770,7 +795,7 @@ async function act(a, el) {
           regForm(S.regRole);
           keep.forEach(([id, val]) => { if (val != null && $(id)) $(id).value = val; });
           $('fConsent').checked = ok;
-          if (v && $('fVeh')) $('fVeh').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x.dataset.v === v.dataset.v));
+          if (v && $('fVeh')) { $('fVeh').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x.dataset.v === v.dataset.v)); $('bajNote').hidden = v.dataset.v !== 'bajaaj'; }
         } else if (S.screen === 'welcome') welcome();
         else if (S.screen === 'menu') menuScreen();
         else if (S.screen === 'history') historyScreen();

@@ -13,6 +13,8 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 1. Le passager choisit sa destination. Le prix s'affiche avant la commande ; il se calcule depuis la position du passager :
    distance à vol d'oiseau × 1,35, puis taxi = max(500 ; 100 + 110 × km) et bajaaj = max(200 ; 50 + 55 × km), arrondis aux 50 FDJ les plus proches.
    Calé sur des prix relevés à Djibouti en décembre 2026 : Héron-centre 500 FDJ, centre-PK12 1 500 FDJ (taxi).
+   Les bajaaj n'ont le droit de circuler qu'à Balbala : une course en bajaaj n'est possible que si le départ et l'arrivée sont dans la zone
+   (fonction `app.in_balbala`, même contour `BALBALA` dans `index.html` ; limites à confirmer avec le ministère).
 2. La course est proposée au chauffeur libre le plus proche (véhicule du bon type, validé, en ligne, à moins de 15 km).
    Il a 15 secondes pour accepter, sinon elle passe au suivant. Sans réponse au bout de 3 minutes, la recherche s'arrête.
 3. Le chauffeur va chercher le passager, démarre puis termine la course. Le passager paie en espèces et note le chauffeur.

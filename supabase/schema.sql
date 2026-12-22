@@ -119,6 +119,13 @@ returns boolean language sql immutable set search_path = pg_catalog as $$
   select lat between 10.9 and 12.8 and lng between 41.7 and 43.5
 $$;
 
+-- Les bajaaj n'ont le droit de circuler qu'à Balbala (à l'ouest de l'oued d'Ambouli).
+-- Contour relevé sur OpenStreetMap, à confirmer avec le ministère ; même tracé dans index.html.
+create or replace function app.in_balbala(lat float8, lng float8)
+returns boolean language sql immutable set search_path = pg_catalog as $$
+  select coalesce(point(lng, lat) <@ polygon '((43.0600,11.5800),(43.0920,11.5800),(43.1025,11.5775),(43.1145,11.5757),(43.1222,11.5698),(43.1270,11.5686),(43.1291,11.5665),(43.1338,11.5610),(43.1402,11.5543),(43.1411,11.5488),(43.1389,11.5442),(43.1326,11.5398),(43.1250,11.5345),(43.1200,11.5220),(43.0600,11.5220))', false)
+$$;
+
 create or replace function app.today_start()
 returns timestamptz language sql stable set search_path = pg_catalog as $$
   select date_trunc('day', now() at time zone 'Africa/Djibouti') at time zone 'Africa/Djibouti'
@@ -196,6 +203,7 @@ begin
     and d.pos_at > now() - interval '45 seconds'
     and d.account_id <> r.passenger_id
     and not (d.account_id = any(r.declined))
+    and (d.vehicle = 'taxi' or app.in_balbala(d.lat, d.lng))
     and not exists (select 1 from app.rides x where x.driver_id = d.account_id
                     and x.status in ('accepted','arrived','in_progress'))
     and not exists (select 1 from app.rides x where x.offered_to = d.account_id and x.status = 'offered'
@@ -319,6 +327,7 @@ begin
           from app.drivers d
           where d.status = 'approved' and d.online and d.pos_at > now() - interval '45 seconds'
             and d.account_id <> a.id
+            and (d.vehicle = 'taxi' or app.in_balbala(d.lat, d.lng))
           order by 4 limit 20) s
     where s.k <= 8;
   end if;
@@ -337,6 +346,9 @@ begin
   if p_vehicle is null or p_vehicle not in ('taxi','bajaaj') then raise exception 'BAD_INPUT'; end if;
   if p_plat is null or p_dlat is null or not app.in_dj(p_plat, p_plng) or not app.in_dj(p_dlat, p_dlng) then
     raise exception 'OUT_OF_AREA';
+  end if;
+  if p_vehicle = 'bajaaj' and not (app.in_balbala(p_plat, p_plng) and app.in_balbala(p_dlat, p_dlng)) then
+    raise exception 'BAJAAJ_ZONE';
   end if;
   if exists (select 1 from app.rides where passenger_id = a.id
              and status in ('searching','offered','accepted','arrived','in_progress')) then
