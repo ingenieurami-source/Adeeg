@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adeeg · administration</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f6fb2">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--pri:#1f6fb2;--acc:#d7141a;--ok:#12a02b;--warn:#b26b00;
+  --bg:light-dark(#f3f6f9,#111518);--card:light-dark(#ffffff,#1c2226);--line:light-dark(#dde4ea,#30383e);
+  --ink:light-dark(#14212b,#eef2f5);--muted:light-dark(#5b6b78,#a3b0ba)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:Poppins,Inter,sans-serif;margin:0;line-height:1.15}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--pri)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.top svg{width:34px;height:34px;flex:none}
+.top h1{font-size:20px;flex:1}
+.top h1 small{display:block;font:500 12px/1.2 Inter,sans-serif;opacity:.85}
+.top button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:10px;min-height:40px;padding:0 12px;font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:16px}
+</style>
+<header class="top">
+  <svg viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="lc"><rect width="100" height="100" rx="23"/></clipPath></defs><g clip-path="url(#lc)"><rect width="100" height="50" fill="#6AB2E7"/><rect y="50" width="100" height="50" fill="#12AD2B"/></g><g transform="translate(17 17) scale(.66)"><path d="M16 90L50 14L84 90" fill="none" stroke="#fff" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/><path d="M30 72H70" stroke="#fff" stroke-width="12" stroke-linecap="round"/><polygon points="50.0,46.5 51.6,50.8 56.2,51.0 52.6,53.8 53.8,58.3 50.0,55.8 46.2,58.3 47.4,53.8 43.8,51.0 48.4,50.8" fill="#D7141A"/></g></svg>
+  <h1>Adeeg · administration<small id="sub">Version pilote</small></h1>
+  <button id="refresh" type="button">Actualiser</button>
+</header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:18px}
+.tile b{display:block;font:700 26px/1.1 Poppins,sans-serif;margin-top:4px}
+.tile small{color:var(--muted)}
+.tile.key{background:var(--pri);color:#fff;border-color:var(--pri)}
+.tile.key small{color:#dbeafa}
+h2{font-size:20px;margin:22px 0 10px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.filters button{border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:40px;padding:0 14px;font-weight:600}
+.filters button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.drivers{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.d h3{font-size:17px;display:flex;align-items:center;gap:8px}
+.led{width:10px;height:10px;border-radius:50%;background:#9aa6b0;flex:none}
+.led.on{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
+.badge{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--muted) 18%,transparent)}
+.badge.pending{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.badge.approved,.badge.completed{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.badge.suspended,.badge.cancelled,.badge.no_driver{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
+.badge.active{background:color-mix(in srgb,var(--pri) 18%,transparent);color:var(--pri)}
+.d dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0;font-size:14px}
+.d dt{color:var(--muted)}
+.d dd{margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.red{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.pay{display:flex;gap:8px;margin-top:10px}
+.pay input{width:0;flex:1;min-height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px}
+th.num{text-align:right}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);padding:12px 0}
+.form{max-width:420px;margin:30px auto}
+.form label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.form input{width:100%;min-height:50px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:16px}
+.err{color:var(--acc);min-height:20px;margin-top:8px;font-size:14px}
+.code{font:700 40px/1 Poppins,sans-serif;letter-spacing:.06em;margin:14px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14212b;color:#fff;padding:12px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.toast.show{opacity:1}
+</style>
+<main id="main"><p class="empty">Chargement…</p></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const CFG = { url: 'https://nmqruewpjowcllhyvtai.supabase.co', key: 'sb_publishable_FK7p0nZcuD0poYUSVqm_pA_M6fFVA_-' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fdj = n => new Intl.NumberFormat('fr-FR').format(n || 0) + ' FDJ';
+const when = d => d ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Djibouti' }).format(new Date(d)) : '–';
+const ago = d => { if (!d) return 'jamais'; const s = (Date.now() - new Date(d)) / 1000; return s < 90 ? 'à l’instant' : s < 3600 ? `il y a ${Math.round(s / 60)} min` : when(d); };
+const djToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const freeText = d => { if (!d.free_until) return 'commence à la validation'; const x = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d.free_until + 'T00:00:00Z')); return djToday() <= d.free_until ? 'jusqu’au ' + x : 'terminé le ' + x; };
+const STATUS = { pending: 'En attente', approved: 'Validé', suspended: 'Suspendu' };
+const RIDE = { searching: 'Recherche', offered: 'Proposée', accepted: 'Acceptée', arrived: 'Chauffeur arrivé', in_progress: 'En cours', completed: 'Terminée', cancelled: 'Annulée', no_driver: 'Sans chauffeur' };
+const BY = { passenger: 'par le passager', driver: 'par le chauffeur', admin: 'par Adeeg', system: 'automatiquement' };
+const ERR = { BAD_NAME: 'Indiquez votre nom.', BAD_PHONE: 'Numéro invalide : 8 chiffres commençant par 77.', NOT_ALLOWED: 'Action non autorisée.', BAD_INPUT: 'Valeur invalide.', NETWORK: 'Connexion perdue.' };
+
+function token() {
+  let tk = null; try { tk = localStorage.getItem('adeeg.admin.token'); } catch (e) {}
+  if (!tk || tk.length < 32) {
+    const b = new Uint8Array(32); crypto.getRandomValues(b);
+    tk = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem('adeeg.admin.token', tk); } catch (e) {}
+  }
+  return tk;
+}
+const TOKEN = token();
+async function rpc(fn, args = {}) {
+  let res;
+  try {
+    res = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + CFG.key }, body: JSON.stringify({ p_token: TOKEN, ...args }) });
+  } catch (e) { const er = new Error('NETWORK'); er.code = 'NETWORK'; throw er; }
+  const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!res.ok) { const er = new Error((data && data.message) || 'HTTP_' + res.status); er.code = er.message; throw er; }
+  return data;
+}
+let tt; function toast(m) { const el = $('toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 3000); }
+
+let D = null, filter = 'pending', confirm = null;
+
+function signupForm() {
+  $('main').innerHTML = `<form class="form card" id="f" novalidate><h2 style="margin-top:0">Accès administration</h2>
+    <p style="color:var(--muted)">Créez votre accès sur cet appareil. Il devra ensuite être activé.</p>
+    <label for="n">Nom et prénom</label><input id="n" autocomplete="name" maxlength="40">
+    <label for="p">Téléphone (+253)</label><input id="p" type="tel" inputmode="numeric" placeholder="77 12 34 56" maxlength="14">
+    <div class="err" id="e"></div><button class="btn pri" style="width:100%;min-height:50px;margin-top:8px" type="submit">Continuer</button></form>`;
+  $('f').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await rpc('register', { p_role: 'staff', p_name: $('n').value, p_phone: $('p').value, p_lang: 'fr' }); load(); }
+    catch (ex) { $('e').textContent = ERR[ex.code] || 'Un problème est survenu.'; }
+  });
+}
+function codeScreen(code) {
+  $('main').innerHTML = `<div class="form card"><h2 style="margin-top:0">Accès à activer</h2>
+    <p>Votre accès est créé mais pas encore activé. Communiquez ce code à la personne qui gère la base de données d’Adeeg :</p>
+    <div class="code">${esc(code)}</div><p style="color:var(--muted)">Une fois l’accès activé, appuyez sur Actualiser.</p></div>`;
+}
+
+function render() {
+  const s = D.stats, ds = D.drivers;
+  $('sub').textContent = `Connecté : ${D.name || ''} · mise à jour ${new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Africa/Djibouti' }).format(new Date())}`;
+  const counts = { pending: s.pending, approved: s.approved, suspended: ds.filter(d => d.status === 'suspended').length, all: ds.length };
+  const shown = ds.filter(d => filter === 'all' || d.status === filter);
+  const tiles = [
+    ['key', 'Tarifs journaliers du jour', fdj(s.today_fees)],
+    ['', 'Courses terminées aujourd’hui', `${s.today_done} / ${s.today_rides}`],
+    ['', 'Encaissé par les chauffeurs aujourd’hui', fdj(s.today_revenue)],
+    ['', 'Chauffeurs en ligne', `${s.online} / ${s.approved}`],
+    ['', 'Chauffeurs en attente', s.pending],
+    ['', 'Passagers inscrits', s.passengers],
+    ['', 'Reste à encaisser', fdj(s.fees_due)],
+    ['', 'Déjà versé à Adeeg', fdj(s.fees_paid)],
+    ['', 'Courses terminées au total', s.all_done]
+  ];
+  $('main').innerHTML = `
+    <div class="tiles">${tiles.map(([c, l, v]) => `<div class="card tile ${c}"><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join('')}</div>
+    <h2>Chauffeurs</h2>
+    <div class="filters">${[['pending', 'En attente'], ['approved', 'Validés'], ['suspended', 'Suspendus'], ['all', 'Tous']].map(([k, l]) => `<button data-f="${k}" class="${filter === k ? 'sel' : ''}">${l} (${counts[k]})</button>`).join('')}</div>
+    <div class="drivers">${shown.length ? shown.map(driverCard).join('') : '<p class="empty">Aucun chauffeur dans cette liste.</p>'}</div>
+    <h2>Dernières courses</h2>
+    <div class="card scroll" style="padding:4px 8px"><table><thead><tr><th>Heure</th><th>État</th><th>Véhicule</th><th>Destination</th><th>Passager</th><th>Chauffeur</th><th class="num">Prix</th><th></th></tr></thead><tbody>
+    ${D.rides.length ? D.rides.map(rideRow).join('') : '<tr><td colspan="8" class="empty">Aucune course pour l’instant.</td></tr>'}</tbody></table></div>`;
+}
+function driverCard(d) {
+  const c = confirm && confirm.id === d.id ? confirm : null;
+  let acts = '';
+  if (c && c.kind === 'suspend') acts = `<span>Suspendre ${esc(d.name)} ?</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="status" data-id="${d.id}" data-s="suspended">Oui, suspendre</button>`;
+  else if (d.status === 'pending') acts = `<button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Valider ce chauffeur</button><button class="btn" data-a="ask-suspend" data-id="${d.id}">Refuser</button>`;
+  else if (d.status === 'approved') acts = `<button class="btn" data-a="ask-suspend" data-id="${d.id}">Suspendre</button>`;
+  else acts = `<button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Réactiver</button>`;
+  const pay = c && c.kind === 'pay'
+    ? `<div class="pay"><span style="align-self:center">Confirmer ${esc(fdj(c.amount))} reçus ?</span><button class="btn" data-a="no">Non</button><button class="btn pri" data-a="pay" data-id="${d.id}">Oui</button></div>`
+    : `<div class="pay"><input type="number" inputmode="numeric" min="1" id="amt-${d.id}" placeholder="Montant reçu (FDJ)" value="${d.due > 0 ? d.due : ''}" aria-label="Montant reçu de ${esc(d.name)}"><button class="btn" data-a="ask-pay" data-id="${d.id}">Enregistrer un versement</button></div>`;
+  return `<div class="card d"><h3><span class="led${d.online ? ' on' : ''}" title="${d.online ? 'En ligne' : 'Hors ligne'}"></span>${esc(d.name)} <span class="badge ${d.status}">${STATUS[d.status] || ''}</span></h3>
+    <dl><dt>Téléphone</dt><dd><a href="tel:${esc(d.phone)}">${esc(d.phone)}</a></dd>
+    <dt>Véhicule</dt><dd>${d.vehicle === 'taxi' ? 'Taxi' : 'Bajaaj'} · <b>${esc(d.plate)}</b>${d.model ? ' · ' + esc(d.model) : ''}</dd>
+    <dt>Code</dt><dd>${esc(d.code)}</dd>
+    <dt>Inscrit</dt><dd>${esc(when(d.created_at))}</dd>
+    <dt>Dernière position</dt><dd>${esc(ago(d.pos_at))}</dd>
+    <dt>Courses</dt><dd>${esc(d.rides)}${d.rating ? ' · ★ ' + esc(d.rating) : ''}</dd>
+    <dt>Tarif</dt><dd>${esc(fdj(d.fee))} par jour avec course</dd>
+    <dt>Mois gratuit</dt><dd>${esc(freeText(d))}</dd>
+    <dt>À verser</dt><dd><b>${esc(fdj(d.due))}</b></dd></dl>
+    <div class="acts">${acts}</div>${d.status !== 'pending' ? pay : ''}</div>`;
+}
+function rideRow(r) {
+  const active = ['searching', 'offered', 'accepted', 'arrived', 'in_progress'].includes(r.status);
+  const label = RIDE[r.status] + (r.status === 'cancelled' && r.cancelled_by ? ' ' + BY[r.cancelled_by] : '');
+  const c = confirm && confirm.id === r.id;
+  return `<tr><td>${esc(when(r.created_at))}</td><td><span class="badge ${active ? 'active' : r.status}">${esc(label)}</span></td><td>${r.vehicle === 'taxi' ? 'Taxi' : 'Bajaaj'}</td>
+    <td>${esc(r.dest || 'Point sur la carte')}</td><td>${esc(r.passenger)}</td><td>${esc(r.driver || '–')}</td>
+    <td class="num">${esc(fdj(r.price))}</td>
+    <td>${active ? (c ? `<button class="btn" data-a="no">Non</button> <button class="btn red" data-a="cancel" data-id="${r.id}">Oui, annuler</button>` : `<button class="btn" data-a="ask-cancel" data-id="${r.id}">Annuler</button>`) : (r.rating ? '★ ' + esc(r.rating) : '')}</td></tr>`;
+}
+
+async function load() {
+  try {
+    const me = await rpc('whoami');
+    if (!me) { signupForm(); return; }
+    const st = await rpc('admin_state');
+    if (!st.is_admin) { codeScreen(st.code); return; }
+    D = st; render();
+  } catch (e) { $('main').innerHTML = `<p class="err">Impossible de joindre Adeeg (${esc(e.code)}). Vérifiez la connexion puis appuyez sur Actualiser.</p>`; }
+}
+async function run(fn, args, okMsg) {
+  try { const st = await rpc(fn, args); confirm = null; if (st && st.is_admin) { D = st; render(); } if (okMsg) toast(okMsg); }
+  catch (e) { toast(ERR[e.code] || 'Un problème est survenu.'); }
+}
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-f]');
+  if (f) { filter = f.dataset.f; confirm = null; render(); return; }
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  const id = b.dataset.id;
+  switch (b.dataset.a) {
+    case 'no': confirm = null; render(); break;
+    case 'status': run('admin_set_driver', { p_driver: id, p_status: b.dataset.s }, b.dataset.s === 'approved' ? 'Chauffeur validé' : 'Chauffeur suspendu'); break;
+    case 'ask-suspend': confirm = { id, kind: 'suspend' }; render(); break;
+    case 'ask-pay': { const v = parseInt(($('amt-' + id) || {}).value, 10); if (!(v > 0)) { toast('Indiquez un montant.'); break; } confirm = { id, kind: 'pay', amount: v }; render(); break; }
+    case 'pay': run('admin_payment', { p_driver: id, p_amount: confirm.amount }, 'Versement enregistré'); break;
+    case 'ask-cancel': confirm = { id, kind: 'cancel' }; render(); break;
+    case 'cancel': run('admin_cancel_ride', { p_ride: id }, 'Course annulée'); break;
+  }
+});
+$('refresh').addEventListener('click', load);
+// Actualisation automatique, sauf pendant une saisie ou une confirmation
+setInterval(() => { if (D && !confirm && !(document.activeElement && document.activeElement.tagName === 'INPUT') && !document.hidden) load(); }, 15000);
+load();
+}
+</script>
+</body>
+</html>

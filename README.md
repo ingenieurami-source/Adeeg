@@ -1,0 +1,56 @@
+# Adeeg · version pilote
+
+Application web de réservation de taxis et de bajaaj à Djibouti, pour un essai avec une dizaine de chauffeurs.
+Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
+
+- `index.html` : l'application passager et chauffeur (français et anglais)
+- `admin.html` : l'espace d'administration (validation des chauffeurs, courses, versements)
+- `supabase/schema.sql` : la base de données et toute la logique des courses
+- `vendor/` : Leaflet 1.9.4 (carte), servi depuis le site lui-même
+
+## Fonctionnement
+
+1. Le passager choisit sa destination. Le prix s'affiche avant la commande ; il se calcule depuis la position du passager :
+   distance à vol d'oiseau × 1,35, puis taxi = max(500 ; 400 + 110 × km) et bajaaj = max(200 ; 150 + 60 × km), arrondis aux 50 FDJ supérieurs.
+2. La course est proposée au chauffeur libre le plus proche (véhicule du bon type, validé, en ligne, à moins de 15 km).
+   Il a 15 secondes pour accepter, sinon elle passe au suivant. Sans réponse au bout de 3 minutes, la recherche s'arrête.
+3. Le chauffeur va chercher le passager, démarre puis termine la course. Le passager paie en espèces et note le chauffeur.
+4. Aucune commission sur les courses. Le chauffeur paie un tarif journalier : 200 FDJ pour un taxi, 100 FDJ pour un bajaaj,
+   dû seulement les jours où il termine au moins une course, et gratuit les 30 premiers jours après sa validation.
+   L'administration enregistre les versements. Montants : fonction `app.fee` ; durée gratuite : `admin_set_driver`.
+
+## Architecture
+
+- Pages statiques (HTML, CSS et JavaScript sans compilation), hébergeables n'importe où en HTTPS.
+- Base Supabase (PostgreSQL), projet `adeeg-pilote`, région Paris (eu-west-3).
+- Les tables vivent dans le schéma privé `app`, inaccessible depuis Internet.
+  L'application n'appelle que des fonctions `public.*` (RPC PostgREST) qui vérifient chaque action.
+- Chaque téléphone crée un jeton secret aléatoire (32 octets) gardé dans son navigateur ;
+  la base n'en garde que l'empreinte SHA-256. Pas de mot de passe ni de code SMS dans ce pilote.
+- Les téléphones interrogent le serveur toutes les 3 à 4 secondes pendant une course, et toutes les 15 à 20 secondes sinon.
+  Le ménage (offres expirées, chauffeurs disparus) se fait à chaque interrogation.
+- La clé `sb_publishable_…` présente dans le code est publique par nature ; aucune clé secrète n'est dans ce dépôt.
+
+## Activer un administrateur
+
+Ouvrir `admin.html`, créer l'accès, puis exécuter dans Supabase (SQL Editor), avec le code affiché :
+
+```sql
+update app.accounts set is_admin = true where code = 'CODE_AFFICHÉ';
+```
+
+## Limites connues du pilote
+
+- Pas de vérification du numéro par SMS.
+- Paiement en espèces uniquement ; l'intégration WaafiPay reste à faire côté serveur (Edge Function), avec les clés gardées en secret.
+- Le chauffeur doit garder la page ouverte à l'écran : un navigateur en arrière-plan ne reçoit plus les courses.
+- La distance est à vol d'oiseau × 1,35, pas un vrai itinéraire routier.
+- Les repères de la liste de destinations ont des positions approximatives.
+- Les tuiles de carte viennent d'OpenStreetMap, ce qui convient à un essai ; pour un vrai lancement, prendre un fournisseur de tuiles.
+- Données hébergées à Paris : à déclarer à la CNDP avec le reste du traitement.
+
+## Pour la version suivante
+
+Ajouter le paiement WaafiPay, la vérification par SMS, les notifications quand l'application est fermée,
+puis publier sur Google Play (application native ou web emballée).
+Le cahier des charges d'Adeeg détaille le reste.

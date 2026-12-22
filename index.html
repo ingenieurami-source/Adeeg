@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Adeeg · taxis et bajaaj</title>
+<meta name="description" content="Commandez un taxi ou un bajaaj à Djibouti. Version pilote.">
+<meta name="theme-color" content="#1f6fb2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --pri:#1f6fb2;--pri-ink:#fff;--acc:#d7141a;--ok:#12a02b;--sky:#6ab2e7;
+  --bg:light-dark(#ffffff,#15191c);--card:light-dark(#f3f6f9,#20262a);--line:light-dark(#dde4ea,#323a40);
+  --ink:light-dark(#14212b,#eef2f5);--muted:light-dark(#5b6b78,#a3b0ba);--shadow:0 -6px 30px rgba(10,30,50,.18)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Poppins,Inter,sans-serif;line-height:1.15;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--pri)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:fixed;z-index:1000;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;
+  padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:var(--bg);box-shadow:0 2px 14px rgba(10,30,50,.12)}
+.brand{display:flex;align-items:center;gap:8px;font:700 22px/1 Poppins,sans-serif;letter-spacing:-.01em;flex:1}
+.brand svg{width:34px;height:34px}
+.brand small{font:500 11px/1 Inter,sans-serif;color:var(--muted);background:var(--card);padding:4px 7px;border-radius:99px;margin-left:2px}
+.iconbtn{height:40px;min-width:40px;border:1px solid var(--line);background:var(--bg);border-radius:12px;display:grid;place-items:center;font-weight:600;font-size:14px;padding:0 10px}
+.iconbtn svg{width:20px;height:20px}
+.banners{position:fixed;z-index:999;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 70px);display:grid;gap:8px;pointer-events:none}
+.banner{pointer-events:auto;background:#14212b;color:#fff;border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.banner.warn{background:#8a5a00}
+.banner.tap{background:var(--pri)}
+.banner button{margin-left:auto;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:6px 10px;font-weight:600;font-size:13px}
+#map{position:fixed;inset:0;z-index:1;background:#e8eef2}
+.leaflet-top{top:calc(env(safe-area-inset-top) + 64px)}
+.leaflet-control-attribution{font-size:10px}
+</style>
+<header class="top" id="top" hidden>
+  <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="lc"><rect width="100" height="100" rx="23"/></clipPath></defs><g clip-path="url(#lc)"><rect width="100" height="50" fill="#6AB2E7"/><rect y="50" width="100" height="50" fill="#12AD2B"/></g><g transform="translate(17 17) scale(.66)"><path d="M16 90L50 14L84 90" fill="none" stroke="#fff" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/><path d="M30 72H70" stroke="#fff" stroke-width="12" stroke-linecap="round"/><polygon points="50.0,46.5 51.6,50.8 56.2,51.0 52.6,53.8 53.8,58.3 50.0,55.8 46.2,58.3 47.4,53.8 43.8,51.0 48.4,50.8" fill="#D7141A"/></g></svg>adeeg<small id="modeTag"></small></div>
+  <button class="iconbtn" data-act="lang" id="langBtn" aria-label="Langue / Language">EN</button>
+  <button class="iconbtn" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</header>
+<div class="banners" id="banners"></div>
+<div id="map" role="application" aria-label="Carte"></div>
+
+<style>
+.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;max-height:66vh;overflow:auto;background:var(--bg);
+  border-radius:22px 22px 0 0;box-shadow:var(--shadow);padding:10px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.sheet::before{content:"";display:block;width:42px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
+@media(min-width:760px){.sheet{left:16px;right:auto;width:420px;bottom:16px;border-radius:22px;max-height:calc(100vh - 110px)}}
+.sheet h2{font-size:22px;margin-bottom:10px}
+.sheet p{margin:6px 0}
+.muted{color:var(--muted)}
+.hint{color:var(--muted);font-size:14px}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border:0;border-radius:16px;background:var(--pri);color:var(--pri-ink);font-weight:600;font-size:17px;margin-top:12px;text-decoration:none}
+.cta.green{background:var(--ok)}
+.cta.red{background:var(--acc)}
+.cta.grey{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.cta:disabled{opacity:.55}
+.ghost{background:none;border:0;color:var(--muted);font-weight:500;padding:12px;width:100%;margin-top:4px;font-size:15px}
+.ghost.red{color:var(--acc)}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:0 12px;min-height:44px;font-weight:600;font-size:15px;text-decoration:none;color:var(--ink)}
+.pill svg{width:18px;height:18px}
+.trip{background:var(--card);border-radius:16px;padding:4px 12px;margin:8px 0}
+.pt{display:flex;align-items:center;gap:12px;padding:10px 0}
+.pt+.pt{border-top:1px solid var(--line)}
+.pt .dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--pri);box-shadow:0 0 0 4px color-mix(in srgb,var(--pri) 22%,transparent)}
+.pt .dot.b{background:var(--acc);border-radius:3px;box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 20%,transparent)}
+.pt div{flex:1}
+.pt small{display:block;color:var(--muted);font-size:12px}
+.pt b{font-weight:600}
+.pt button{border:0;background:none;color:var(--pri);font-weight:600;font-size:14px;padding:8px 0 8px 8px}
+.search{width:100%;min-height:48px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:var(--bg);font-size:16px;margin:6px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:9px 14px;font-size:15px;font-weight:500}
+.opts{display:grid;gap:10px;margin:10px 0}
+.opt{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:16px;padding:12px 14px}
+.opt.sel{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 8%,var(--bg))}
+.opt .vi{grid-row:span 2;width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
+.opt .vi svg{width:28px;height:28px}
+.opt b{font-size:17px;font-weight:600}
+.opt .pr{grid-row:span 2;font:700 18px/1 Poppins,sans-serif}
+.opt small{color:var(--muted);font-size:13px}
+.vi.taxi{background:var(--pri)}.vi.bajaaj{background:var(--ok)}
+.note{width:100%;min-height:48px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:var(--bg);font-size:16px}
+.meta{font-size:14px;color:var(--muted)}
+.spin{width:64px;height:64px;margin:8px auto 14px;border-radius:50%;border:5px solid var(--card);border-top-color:var(--pri);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.center{text-align:center}
+.drv{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;background:var(--card);border-radius:16px;padding:12px}
+.av{grid-row:span 2;width:52px;height:52px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font:700 22px/1 Poppins,sans-serif}
+.drv b{font-size:17px}
+.plate{grid-row:span 2;font:700 16px/1 Poppins,sans-serif;background:var(--bg);border:2px solid var(--ink);border-radius:8px;padding:8px 10px;letter-spacing:.04em;white-space:nowrap}
+.big{font:700 34px/1.05 Poppins,sans-serif;margin:6px 0}
+.stars{display:flex;justify-content:center;gap:6px;margin:10px 0}
+.stars button{border:0;background:none;padding:4px}
+.stars svg{width:42px;height:42px}
+.led{display:inline-block;width:12px;height:12px;border-radius:50%;background:#9aa6b0;margin-right:8px;vertical-align:middle}
+.led.on{background:var(--ok);box-shadow:0 0 0 5px color-mix(in srgb,var(--ok) 25%,transparent)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.stat{background:var(--card);border-radius:14px;padding:10px}
+.stat b{display:block;font:700 18px/1.1 Poppins,sans-serif}
+.stat small{color:var(--muted);font-size:12px}
+.due{margin-top:8px;font-size:14px;color:var(--muted)}
+.offer{border:3px solid var(--ok);border-radius:20px;padding:14px;margin:-2px 0 4px}
+.offer h2{color:var(--ok)}
+.cd{float:right;width:58px;height:58px;position:relative}
+.cd svg{width:58px;height:58px;transform:rotate(-90deg)}
+.cd b{position:absolute;inset:0;display:grid;place-items:center;font:700 20px/1 Poppins,sans-serif}
+.err{color:var(--acc);font-size:14px;min-height:20px;margin-top:6px}
+</style>
+<section class="sheet" id="sheet" hidden aria-live="polite"></section>
+
+<style>
+.screen{position:fixed;inset:0;z-index:1100;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 24px)}
+.screen .wrap{max-width:460px;margin:0 auto}
+.hero{background:linear-gradient(180deg,#6ab2e7 0 52%,#12ad2b 52% 100%);margin:-18px -20px 22px;padding:48px 24px 36px;color:#fff;position:relative;overflow:hidden}
+.hero svg.road{position:absolute;right:-30px;bottom:-10px;width:230px;opacity:.22}
+.hero h1{font-size:46px;letter-spacing:-.02em}
+.hero p{font-size:18px;margin:8px 0 0;max-width:15em;font-weight:500}
+.hero .tag{display:inline-block;background:rgba(255,255,255,.22);border-radius:99px;padding:5px 11px;font-size:13px;font-weight:600;margin-bottom:16px}
+.choice{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:18px;padding:16px;margin-bottom:12px}
+.choice .vi{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none}
+.choice .vi svg{width:32px;height:32px}
+.choice b{display:block;font:600 18px/1.2 Poppins,sans-serif}
+.choice small{color:var(--muted);font-size:14px}
+.screen h2{font-size:26px;margin:6px 0 14px}
+.back{border:0;background:none;color:var(--pri);font-weight:600;padding:8px 0;margin-bottom:6px;font-size:15px}
+label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.inp{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:var(--bg);font-size:17px}
+.phone{display:flex;align-items:center;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.phone span{padding:0 12px;font-weight:600;color:var(--muted);border-right:1px solid var(--line);align-self:stretch;display:grid;place-items:center;background:var(--card)}
+.phone input{border:0;flex:1;min-height:52px;padding:0 14px;background:var(--bg);font-size:17px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg button{min-height:56px;border:2px solid var(--line);background:var(--bg);border-radius:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.seg button.sel{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 8%,var(--bg))}
+.seg svg{width:24px;height:24px}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--muted);margin:18px 0 4px}
+.consent input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--pri)}
+.list{display:grid;gap:10px}
+.item{background:var(--card);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.item small{color:var(--muted)}
+.item b.p{font-family:Poppins,sans-serif}
+.menu a,.menu button{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:16px 2px;font-size:17px;font-weight:500;color:var(--ink);text-decoration:none}
+.fee{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:16px;font-size:14px}
+.fee b{display:block;font-size:15px;margin-bottom:2px}
+.pilot{font-size:13px;color:var(--muted);margin-top:18px}
+</style>
+<div class="screen" id="screen" hidden></div>
+
+<style>
+.toast{position:fixed;z-index:1200;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#14212b;color:#fff;padding:12px 16px;border-radius:14px;font-size:15px;max-width:92vw;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+.mk{background:none;border:0}
+.mk-me i{display:block;width:22px;height:22px;border-radius:50%;background:#1f6fb2;border:4px solid #fff;box-shadow:0 0 0 8px rgba(31,111,178,.25),0 2px 6px rgba(0,0,0,.3)}
+.mk-veh div{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.mk-veh svg{width:22px;height:22px}
+.mk-veh.big div{width:44px;height:44px;border-radius:14px;box-shadow:0 0 0 7px rgba(31,111,178,.25),0 2px 8px rgba(0,0,0,.35)}
+.mk-veh.big svg{width:28px;height:28px}
+.mk-pick div{width:30px;height:30px;border-radius:50%;background:#1f6fb2;border:3px solid #fff;color:#fff;display:grid;place-items:center;font:700 13px/1 Inter,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+</style>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script>
+{
+// ---------- Réglages ----------
+const CFG = {
+  url: 'https://nmqruewpjowcllhyvtai.supabase.co',
+  key: 'sb_publishable_FK7p0nZcuD0poYUSVqm_pA_M6fFVA_-'
+};
+const CENTER = [11.5890, 43.1450];
+// Positions approximatives des grands repères de Djibouti
+const PLACES = [
+  { id: 'centre', fr: 'Centre-ville', en: 'City centre', lat: 11.5955, lng: 43.1460 },
+  { id: 'serpent', fr: 'Plateau du Serpent', en: 'Plateau du Serpent', lat: 11.6005, lng: 43.1390 },
+  { id: 'heron', fr: 'Le Héron', en: 'Le Héron', lat: 11.5990, lng: 43.1545 },
+  { id: 'port', fr: 'Port de Djibouti', en: 'Port of Djibouti', lat: 11.5985, lng: 43.1300 },
+  { id: 'peltier', fr: 'Hôpital Peltier', en: 'Peltier Hospital', lat: 11.5970, lng: 43.1420 },
+  { id: 'q7', fr: 'Quartier 7', en: 'Quartier 7', lat: 11.5850, lng: 43.1420 },
+  { id: 'arhiba', fr: 'Arhiba', en: 'Arhiba', lat: 11.5830, lng: 43.1530 },
+  { id: 'gabode', fr: 'Gabode', en: 'Gabode', lat: 11.5740, lng: 43.1610 },
+  { id: 'haramous', fr: 'Haramous', en: 'Haramous', lat: 11.5790, lng: 43.1840 },
+  { id: 'aeroport', fr: 'Aéroport', en: 'Airport', lat: 11.5473, lng: 43.1595 },
+  { id: 'balbala', fr: 'Balbala', en: 'Balbala', lat: 11.5650, lng: 43.1080 },
+  { id: 'pk12', fr: 'PK12', en: 'PK12', lat: 11.5350, lng: 43.0820 },
+  { id: 'doraleh', fr: 'Port de Doraleh', en: 'Doraleh Port', lat: 11.5900, lng: 43.0680 }
+];
+
+// ---------- Textes FR / EN ----------
+const T = {
+  fr: {
+    tagline: 'Votre taxi ou bajaaj, au juste prix, partout à Djibouti.', pilot: 'Version pilote',
+    choosePassenger: 'Je cherche une course', choosePassengerSub: 'Taxi ou bajaaj, prix affiché avant de commander',
+    chooseDriver: 'Je suis chauffeur', chooseDriverSub: 'Recevez des courses près de vous',
+    pilotNote: 'Version pilote : le paiement se fait en espèces au chauffeur. Le paiement Waafi arrivera ensuite.',
+    back: '← Retour', regP: 'Créer mon compte', regD: 'Inscription chauffeur',
+    name: 'Nom et prénom', phone: 'Numéro de téléphone', phonePh: '77 12 34 56', vehicle: 'Votre véhicule',
+    taxi: 'Taxi', bajaaj: 'Bajaaj', plate: 'Plaque d’immatriculation', platePh: 'ex. 12345 A', model: 'Modèle et couleur (facultatif)', modelPh: 'ex. Toyota Corolla blanche',
+    consent: 'J’accepte qu’Adeeg utilise mon nom, mon numéro et ma position uniquement pour organiser les courses. Mon numéro n’est montré qu’au chauffeur ou au passager de ma course.',
+    continue: 'Continuer', saving: 'Enregistrement…',
+    where: 'Où allez-vous ?', from: 'Départ', to: 'Arrivée', myPos: 'Ma position', chosenPos: 'Point choisi sur la carte',
+    change: 'Modifier', searchPh: 'Rechercher un quartier', tapHint: 'Ou touchez la carte à l’endroit où vous allez.',
+    near: 'Près de {p}', pinned: 'Point sur la carte', noPlace: 'Aucun quartier trouvé. Touchez la carte.',
+    locating: 'Recherche de votre position…', noGps: 'Position introuvable. Touchez la carte pour indiquer où vous êtes.',
+    outside: 'Votre position semble hors de Djibouti. Touchez la carte pour indiquer où vous êtes.',
+    setPickup: 'Touchez la carte là où vous êtes.', setMyPos: 'Touchez la carte là où se trouve votre véhicule.', cancelShort: 'Annuler',
+    pickupSet: 'Départ mis à jour', useGps: 'Utiliser mon GPS',
+    online: '{n} en ligne · ~{m} min', noneOnline: 'Aucun en ligne pour l’instant',
+    notePh: 'Repère pour le chauffeur (facultatif)', cash: 'Paiement en espèces au chauffeur',
+    order: 'Commander · {p}', ordering: 'Envoi…',
+    searching: 'Recherche du chauffeur le plus proche…', offeredTo: 'Course proposée à un chauffeur · {s} s',
+    searchingSub: 'Chaque chauffeur a 15 secondes pour accepter.', cancelRide: 'Annuler la course', confirmCancel: 'Oui, annuler', keep: 'Non, garder',
+    coming: '{n} arrive', eta: 'Arrive dans ~{m} min', etaNow: 'Tout près', call: 'Appeler', whatsapp: 'WhatsApp',
+    arrivedP: 'Votre chauffeur est là !', arrivedSub: 'Repérez la plaque ci-dessous.',
+    inProgress: 'Course en cours', toDest: 'Vers {d}', payReminder: 'À payer en espèces : {p}',
+    doneP: 'Vous êtes arrivé !', payCash: 'Payez {p} en espèces au chauffeur.', rate: 'Comment s’est passée la course ?', skip: 'Passer',
+    thanks: 'Merci pour votre note !',
+    noDriver: 'Aucun chauffeur disponible', noDriverSub: 'Personne n’a pu accepter pour l’instant. Réessayez dans un moment.', retry: 'Réessayer', ok: 'OK',
+    cancelled: 'Course annulée', cancelledAdmin: 'Course annulée par Adeeg.', driverLeft: 'Le chauffeur s’est désisté. Nous cherchons le suivant.',
+    found: 'Chauffeur trouvé !',
+    history: 'Mes courses', noHistory: 'Aucune course pour l’instant.', st_completed: 'Terminée', st_cancelled: 'Annulée', st_no_driver: 'Sans chauffeur',
+    menuProfile: 'Changer de profil', menuLang: 'English', menuHelp: 'Comment ça marche', menuCode: 'Code du compte', close: 'Fermer',
+    help: 'Le passager choisit sa destination et voit le prix avant de commander. Le prix se calcule depuis sa position. La course est proposée au chauffeur libre le plus proche, qui a 15 secondes pour accepter ; sinon elle passe au suivant. Pendant ce pilote, le passager paie en espèces et le chauffeur garde tout le prix de la course.',
+    feeTitle: 'Combien paie le chauffeur ?', feeRule: 'Aucune commission sur vos courses. Les 30 premiers jours sont gratuits. Ensuite : 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj, seulement les jours où vous terminez au moins une course.',
+    pending: 'Compte en attente de validation', pendingSub: 'L’équipe Adeeg doit vérifier votre véhicule avant votre première course. Donnez-lui ce code :',
+    suspended: 'Compte suspendu', suspendedSub: 'Contactez l’équipe Adeeg.',
+    isOnline: 'En ligne', isOffline: 'Hors ligne', goOnline: 'Passer en ligne', goOffline: 'Passer hors ligne',
+    keepOpen: 'Gardez Adeeg ouvert à l’écran pour recevoir les courses.', needPos: 'Votre position est nécessaire pour recevoir des courses.',
+    today: 'Aujourd’hui', rides: 'courses', earned: 'encaissé', feeToday: 'tarif du jour', free: 'Gratuit', freeUntil: 'Gratuit jusqu’au {d}. Ensuite {p} par jour avec course.', due: 'À verser à Adeeg : {p}',
+    newRide: 'Nouvelle course !', paxAt: 'Passager à {k} km', trip: 'Trajet {k} km · espèces', accept: 'Accepter', decline: 'Refuser',
+    tooLate: 'Trop tard : la course est partie vers un autre chauffeur.',
+    goPick: 'Allez chercher {n}', route: 'Itinéraire', arrivedBtn: 'Je suis arrivé', waiting: '{n} vous attend', startBtn: 'Démarrer la course',
+    driving: 'En route vers {d}', endBtn: 'Terminer · {p}', cantCome: 'Je ne peux pas venir', confirmLeave: 'Oui, me désister',
+    collect: 'Encaissez {p} en espèces', collectSub: 'Vous gardez tout le prix de la course.',
+    destUnknown: 'la destination', pickupNote: 'Repère : {n}',
+    net: 'Connexion perdue. Nouvelle tentative…', loadFail: 'Impossible de joindre Adeeg. Vérifiez votre connexion.',
+    e_BAD_NAME: 'Indiquez votre nom (2 caractères au moins).', e_BAD_PHONE: 'Numéro invalide : 8 chiffres commençant par 77.',
+    e_BAD_PLATE: 'Indiquez la plaque du véhicule.', e_BAD_VEHICLE: 'Choisissez taxi ou bajaaj.', e_CONSENT: 'Cochez la case pour continuer.',
+    e_OUT_OF_AREA: 'Le départ et l’arrivée doivent être à Djibouti.', e_TOO_CLOSE: 'La destination est trop proche.', e_TOO_FAR: 'La destination est trop loin pour ce pilote.',
+    e_ACTIVE_RIDE: 'Vous avez déjà une course en cours.', e_RATE_LIMIT: 'Trop de demandes. Patientez quelques minutes.', e_NOPOS: 'Indiquez d’abord votre position.',
+    e_generic: 'Un problème est survenu. Réessayez.'
+  },
+  en: {
+    tagline: 'Your taxi or bajaaj, at a fair price, anywhere in Djibouti.', pilot: 'Pilot version',
+    choosePassenger: 'I need a ride', choosePassengerSub: 'Taxi or bajaaj, price shown before you order',
+    chooseDriver: 'I’m a driver', chooseDriverSub: 'Get rides near you',
+    pilotNote: 'Pilot version: pay the driver in cash. Waafi payment comes next.',
+    back: '← Back', regP: 'Create my account', regD: 'Driver sign-up',
+    name: 'Full name', phone: 'Phone number', phonePh: '77 12 34 56', vehicle: 'Your vehicle',
+    taxi: 'Taxi', bajaaj: 'Bajaaj', plate: 'Licence plate', platePh: 'e.g. 12345 A', model: 'Model and colour (optional)', modelPh: 'e.g. white Toyota Corolla',
+    consent: 'I agree that Adeeg uses my name, number and location only to arrange rides. My number is shown only to the driver or passenger of my ride.',
+    continue: 'Continue', saving: 'Saving…',
+    where: 'Where to?', from: 'Pickup', to: 'Drop-off', myPos: 'My location', chosenPos: 'Point picked on the map',
+    change: 'Change', searchPh: 'Search a neighbourhood', tapHint: 'Or tap the map where you want to go.',
+    near: 'Near {p}', pinned: 'Point on the map', noPlace: 'No neighbourhood found. Tap the map.',
+    locating: 'Finding your location…', noGps: 'Location not found. Tap the map to show where you are.',
+    outside: 'Your location seems outside Djibouti. Tap the map to show where you are.',
+    setPickup: 'Tap the map where you are.', setMyPos: 'Tap the map where your vehicle is.', cancelShort: 'Cancel',
+    pickupSet: 'Pickup updated', useGps: 'Use my GPS',
+    online: '{n} online · ~{m} min', noneOnline: 'None online right now',
+    notePh: 'Landmark for the driver (optional)', cash: 'Pay the driver in cash',
+    order: 'Order · {p}', ordering: 'Sending…',
+    searching: 'Finding the nearest driver…', offeredTo: 'Ride offered to a driver · {s} s',
+    searchingSub: 'Each driver has 15 seconds to accept.', cancelRide: 'Cancel ride', confirmCancel: 'Yes, cancel', keep: 'No, keep it',
+    coming: '{n} is on the way', eta: 'Arriving in ~{m} min', etaNow: 'Very close', call: 'Call', whatsapp: 'WhatsApp',
+    arrivedP: 'Your driver is here!', arrivedSub: 'Look for the plate below.',
+    inProgress: 'Ride in progress', toDest: 'To {d}', payReminder: 'Pay in cash: {p}',
+    doneP: 'You have arrived!', payCash: 'Pay the driver {p} in cash.', rate: 'How was your ride?', skip: 'Skip',
+    thanks: 'Thanks for rating!',
+    noDriver: 'No driver available', noDriverSub: 'Nobody could accept right now. Try again in a moment.', retry: 'Try again', ok: 'OK',
+    cancelled: 'Ride cancelled', cancelledAdmin: 'Ride cancelled by Adeeg.', driverLeft: 'The driver dropped out. Finding the next one.',
+    found: 'Driver found!',
+    history: 'My rides', noHistory: 'No rides yet.', st_completed: 'Completed', st_cancelled: 'Cancelled', st_no_driver: 'No driver',
+    menuProfile: 'Switch profile', menuLang: 'Français', menuHelp: 'How it works', menuCode: 'Account code', close: 'Close',
+    help: 'The passenger picks a destination and sees the price before ordering. The price is measured from the passenger’s location. The ride goes to the nearest free driver, who has 15 seconds to accept; otherwise it moves to the next one. During this pilot the passenger pays in cash and the driver keeps the full fare.',
+    feeTitle: 'What does the driver pay?', feeRule: 'No commission on your rides. The first 30 days are free. After that: 200 FDJ a day for a taxi, 100 FDJ for a bajaaj, only on days when you complete at least one ride.',
+    pending: 'Account awaiting approval', pendingSub: 'The Adeeg team must check your vehicle before your first ride. Give them this code:',
+    suspended: 'Account suspended', suspendedSub: 'Please contact the Adeeg team.',
+    isOnline: 'Online', isOffline: 'Offline', goOnline: 'Go online', goOffline: 'Go offline',
+    keepOpen: 'Keep Adeeg open on screen to receive rides.', needPos: 'Your location is needed to receive rides.',
+    today: 'Today', rides: 'rides', earned: 'earned', feeToday: 'today’s fee', free: 'Free', freeUntil: 'Free until {d}. Then {p} per day with a ride.', due: 'To pay to Adeeg: {p}',
+    newRide: 'New ride!', paxAt: 'Passenger {k} km away', trip: 'Trip {k} km · cash', accept: 'Accept', decline: 'Decline',
+    tooLate: 'Too late: the ride went to another driver.',
+    goPick: 'Pick up {n}', route: 'Directions', arrivedBtn: 'I’ve arrived', waiting: '{n} is waiting for you', startBtn: 'Start ride',
+    driving: 'Heading to {d}', endBtn: 'Finish · {p}', cantCome: 'I can’t make it', confirmLeave: 'Yes, drop out',
+    collect: 'Collect {p} in cash', collectSub: 'You keep the full fare.',
+    destUnknown: 'the destination', pickupNote: 'Landmark: {n}',
+    net: 'Connection lost. Retrying…', loadFail: 'Cannot reach Adeeg. Check your connection.',
+    e_BAD_NAME: 'Enter your name (at least 2 characters).', e_BAD_PHONE: 'Invalid number: 8 digits starting with 77.',
+    e_BAD_PLATE: 'Enter the vehicle’s plate.', e_BAD_VEHICLE: 'Choose taxi or bajaaj.', e_CONSENT: 'Tick the box to continue.',
+    e_OUT_OF_AREA: 'Pickup and drop-off must be in Djibouti.', e_TOO_CLOSE: 'The destination is too close.', e_TOO_FAR: 'The destination is too far for this pilot.',
+    e_ACTIVE_RIDE: 'You already have a ride in progress.', e_RATE_LIMIT: 'Too many requests. Wait a few minutes.', e_NOPOS: 'Set your location first.',
+    e_generic: 'Something went wrong. Please try again.'
+  }
+};
+
+// ---------- Outils ----------
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+let lang = store.get('adeeg.lang') || ((navigator.language || 'fr').toLowerCase().startsWith('en') ? 'en' : 'fr');
+const t = (k, vars) => {
+  let s = T[lang][k] ?? T.fr[k] ?? k;
+  if (vars) for (const [a, b] of Object.entries(vars)) s = s.split('{' + a + '}').join(b);
+  return s;
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fdj = n => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US').format(n || 0) + ' FDJ';
+const djToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const dayName = d => new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
+const num1 = n => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 1 }).format(n || 0);
+const $ = id => document.getElementById(id);
+const placeName = p => p[lang] || p.fr;
+const inDj = p => p && p.lat >= 10.9 && p.lat <= 12.8 && p.lng >= 41.7 && p.lng <= 43.5;
+function km(a, b) {
+  const r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+// Même calcul que le serveur : distance depuis la position du passager × 1,35
+const tripKm = (a, b) => Math.round(km(a, b) * 1.35 * 100) / 100;
+const ceil50 = x => Math.ceil(x / 50) * 50;
+const price = (v, k) => v === 'taxi' ? Math.max(500, ceil50(400 + 110 * k)) : Math.max(200, ceil50(150 + 60 * k));
+const etaMin = k => Math.max(1, Math.round(k / 18 * 60) + 1);
+const telHref = p => 'tel:' + String(p || '').replace(/[^+\d]/g, '');
+const waHref = p => 'https://wa.me/' + String(p || '').replace(/\D/g, '');
+const mapsHref = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+
+const SVG = {
+  taxi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5v-3.2l1.8-.9 2.3-3.7A2 2 0 018.8 6.8h5.9a2 2 0 011.6.8l2.9 3.8 1.8.9v3.2z" fill="#fff"/><circle cx="7.5" cy="16.3" r="2.1" fill="#fff"/><circle cx="16.5" cy="16.3" r="2.1" fill="#fff"/></svg>',
+  bajaaj: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.5V9.2A3.2 3.2 0 017.2 6h8.3l3.5 5.2v4.3z" fill="#fff"/><path d="M8 9h5v3H8z" fill="#12a02b"/><circle cx="6.8" cy="16.6" r="2" fill="#fff"/><circle cx="17.2" cy="16.6" r="2" fill="#fff"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg>',
+  route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8z"/></svg>',
+  star: on => `<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="${on ? '#f5a623' : 'none'}" stroke="#f5a623" stroke-width="1.6" stroke-linejoin="round"/></svg>`
+};
+
+// ---------- État ----------
+const S = {
+  token: null, me: null, mode: null,
+  gps: 'pending', gpsPos: null, manualPos: null, tapMode: null, centered: false,
+  dest: null, vehicle: 'taxi', note: '', q: '',
+  ride: null, rideId: store.get('adeeg.ride'), nearby: [], confirmCancel: false, ordering: false,
+  wantOnline: false, online: false, offer: null, offerDeadline: 0, dride: null, today: null, due: 0, lastDone: null,
+  net: true, regRole: null, orderErr: '', screen: null
+};
+function getToken() {
+  let tk = store.get('adeeg.token');
+  if (!tk || tk.length < 32) {
+    const b = new Uint8Array(32); crypto.getRandomValues(b);
+    tk = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    store.set('adeeg.token', tk);
+  }
+  return tk;
+}
+
+// ---------- Serveur ----------
+async function rpc(fn, args = {}) {
+  let res;
+  try {
+    res = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + CFG.key },
+      body: JSON.stringify({ p_token: S.token, ...args })
+    });
+  } catch (e) { const er = new Error('NETWORK'); er.code = 'NETWORK'; throw er; }
+  const txt = await res.text();
+  let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!res.ok) { const er = new Error((data && data.message) || 'HTTP_' + res.status); er.code = er.message; throw er; }
+  return data;
+}
+const errText = e => T[lang]['e_' + (e && e.code)] ? t('e_' + e.code) : (e && e.code === 'NETWORK' ? t('net') : t('e_generic'));
+
+// ---------- Messages ----------
+let toastTimer;
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+function banners() {
+  const b = [];
+  if (!S.net) b.push(`<div class="banner warn">${esc(t('net'))}</div>`);
+  if (S.tapMode) b.push(`<div class="banner tap">${esc(t(S.tapMode === 'pickup' ? 'setPickup' : 'setMyPos'))}<button data-act="tap-cancel">${esc(t('cancelShort'))}</button></div>`);
+  else if (S.mode && !myPos() && S.gps !== 'pending' && !rideLocksPickup()) b.push(`<div class="banner warn">${esc(t(S.gps === 'outside' ? 'outside' : 'noGps'))}</div>`);
+  $('banners').innerHTML = b.join('');
+}
+
+// ---------- Position ----------
+function myPos() { return S.manualPos || (S.gpsPos && inDj(S.gpsPos) ? S.gpsPos : null); }
+function rideLocksPickup() { return S.mode === 'passenger' && S.ride && !['cancelled', 'no_driver'].includes(S.ride.status); }
+function startGps() {
+  if (!('geolocation' in navigator)) { S.gps = 'error'; return; }
+  navigator.geolocation.watchPosition(p => {
+    S.gpsPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
+    S.gps = inDj(S.gpsPos) ? 'ok' : 'outside';
+    if (S.gps === 'ok' && !S.centered && !S.manualPos && !fitKey) { S.centered = true; centerOn([S.gpsPos.lat, S.gpsPos.lng], 15); }
+    render();
+  }, err => { S.gps = err.code === 1 ? 'denied' : 'error'; render(); },
+  { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+
+// ---------- Carte ----------
+const map = L.map('map', { zoomControl: false, attributionControl: false }).setView(CENTER, 14);
+L.control.attribution({ position: 'topright', prefix: false }).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+map.setMaxBounds([[10.6, 41.4], [13.0, 43.8]]);
+const vehIcon = (v, big) => L.divIcon({ className: 'mk mk-veh' + (big ? ' big' : ''), html: `<div style="background:${v === 'taxi' ? '#1f6fb2' : '#12a02b'}">${SVG[v]}</div>`, iconSize: big ? [44, 44] : [34, 34], iconAnchor: big ? [22, 22] : [17, 17] });
+const ICON = {
+  me: L.divIcon({ className: 'mk mk-me', html: '<i></i>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+  pick: L.divIcon({ className: 'mk mk-pick', html: '<div>A</div>', iconSize: [30, 30], iconAnchor: [15, 15] }),
+  dest: L.divIcon({ className: 'mk', html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39S2 22.5 2 14a13 13 0 0126 0c0 8.5-13 25-13 25z" fill="#d7141a" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>', iconSize: [30, 40], iconAnchor: [15, 39] })
+};
+const layer = L.layerGroup().addTo(map);
+let fitKey = '';
+function sheetPad() { const h = $('sheet').hidden ? 0 : $('sheet').offsetHeight; return window.innerWidth >= 760 ? { tl: [440, 90], br: [40, 40] } : { tl: [30, 90], br: [30, h + 20] }; }
+// Centre un point dans la partie de la carte que le panneau du bas ne cache pas
+function centerOn(ll, z) {
+  map.setView(ll, z, { animate: false });
+  const h = $('sheet').hidden || window.innerWidth >= 760 ? 0 : $('sheet').offsetHeight;
+  if (h) map.panBy([0, (h - 64) / 2], { animate: false });
+}
+function fit(points, key) {
+  if (key === fitKey || !points.length) return;
+  fitKey = key;
+  const p = sheetPad();
+  if (points.length === 1) centerOn(points[0], Math.max(map.getZoom(), 15));
+  else map.fitBounds(L.latLngBounds(points), { paddingTopLeft: p.tl, paddingBottomRight: p.br, maxZoom: 16 });
+}
+function drawMap() {
+  layer.clearLayers();
+  const add = (ll, icon) => L.marker(ll, { icon, keyboard: false, interactive: false }).addTo(layer);
+  const line = (a, b, color) => L.polyline([a, b], { color, weight: 4, dashArray: '8 8', opacity: .85, interactive: false }).addTo(layer);
+  const me = myPos();
+  if (S.mode === 'passenger') {
+    const r = rideLocksPickup() ? S.ride : null;
+    if (r) {
+      const pk = [r.pickup.lat, r.pickup.lng], ds = [r.dest.lat, r.dest.lng];
+      add(pk, ICON.pick); add(ds, ICON.dest);
+      const d = r.driver;
+      if (d && d.lat != null && ['accepted', 'arrived'].includes(r.status)) {
+        const dl = [d.lat, d.lng]; line(dl, pk, '#1f6fb2'); add(dl, vehIcon(r.vehicle, true));
+        fit([dl, pk], 'pr:' + r.id + ':' + r.status);
+      } else if (d && d.lat != null && r.status === 'in_progress') {
+        line(pk, ds, '#d7141a'); add([d.lat, d.lng], vehIcon(r.vehicle, true));
+        fit([pk, ds], 'pr:' + r.id + ':' + r.status);
+      } else { line(pk, ds, '#d7141a'); fit([pk, ds], 'pr:' + r.id + ':' + r.status); }
+      return;
+    }
+    const shown = S.dest ? S.nearby.filter(n => n.v === S.vehicle) : S.nearby;
+    shown.forEach(n => add([n.lat, n.lng], vehIcon(n.v)));
+    if (me) add([me.lat, me.lng], ICON.me);
+    if (S.dest) {
+      add([S.dest.lat, S.dest.lng], ICON.dest);
+      if (me) { line([me.lat, me.lng], [S.dest.lat, S.dest.lng], '#d7141a'); fit([[me.lat, me.lng], [S.dest.lat, S.dest.lng]], 'pq:' + S.dest.lat + ',' + S.dest.lng); }
+    }
+  } else if (S.mode === 'driver') {
+    const v = (S.me && S.me.driver && S.me.driver.vehicle) || 'taxi';
+    if (me) add([me.lat, me.lng], vehIcon(v, true));
+    const r = S.offer || S.dride;
+    if (r) {
+      const pk = [r.pickup.lat, r.pickup.lng], ds = [r.dest.lat, r.dest.lng];
+      if (r.status !== 'in_progress') { add(pk, ICON.pick); if (me) line([me.lat, me.lng], pk, '#1f6fb2'); }
+      add(ds, ICON.dest);
+      if (r.status === 'in_progress') { line(pk, ds, '#d7141a'); fit(me ? [[me.lat, me.lng], ds] : [pk, ds], 'dr:' + r.id + ':' + r.status); }
+      else fit(me ? [[me.lat, me.lng], pk, ds] : [pk, ds], 'dr:' + r.id + ':' + r.status);
+    } else if (me) fit([[me.lat, me.lng]], 'didle');
+  }
+}
+map.on('click', e => {
+  const ll = { lat: e.latlng.lat, lng: e.latlng.lng };
+  if (!inDj(ll)) return;
+  if (S.tapMode) {
+    S.manualPos = { ...ll, manual: true }; S.tapMode = null;
+    toast(t('pickupSet')); render(); tick(); return;
+  }
+  if (S.mode === 'passenger' && !rideLocksPickup() && !S.ride) {
+    if (!myPos()) { S.manualPos = { ...ll, manual: true }; render(); tick(); return; }
+    const near = PLACES.map(p => ({ p, d: km(ll, p) })).sort((a, b) => a.d - b.d)[0];
+    S.dest = { ...ll, label: near && near.d < 1.2 ? t('near', { p: placeName(near.p) }) : t('pinned') };
+    render();
+  } else if (S.mode === 'driver' && !myPos()) {
+    S.manualPos = { ...ll, manual: true }; render(); tick();
+  }
+});
+
+// ---------- Vues du panneau du bas ----------
+function pickupLabel() {
+  const p = myPos();
+  return p ? (p.manual ? t('chosenPos') : t('myPos') + (p.acc ? ` · ±${p.acc} m` : '')) : t('locating');
+}
+function pickupLine(editable) {
+  return `<div class="pt"><span class="dot"></span><div><small>${esc(t('from'))}</small><b id="pkLabel">${esc(pickupLabel())}</b></div>${editable ? `<button data-act="edit-pickup">${esc(t('change'))}</button>` : ''}</div>`;
+}
+function nearLabel(pt) {
+  const near = PLACES.map(p => ({ p, d: km(pt, p) })).sort((a, b) => a.d - b.d)[0];
+  return near && near.d < 1.5 ? t('near', { p: placeName(near.p) }) : t('pinned');
+}
+const spot = pt => pt.note ? pt.note + ' · ' + nearLabel(pt) : nearLabel(pt);
+function chipsHtml() {
+  const q = S.q.trim().toLowerCase();
+  const list = PLACES.filter(p => !q || p.fr.toLowerCase().includes(q) || p.en.toLowerCase().includes(q));
+  return list.length ? list.map(p => `<button class="chip" data-act="place" data-id="${p.id}">${esc(placeName(p))}</button>`).join('') : `<p class="hint">${esc(t('noPlace'))}</p>`;
+}
+function avail(v) {
+  const list = S.nearby.filter(n => n.v === v);
+  return list.length ? t('online', { n: list.length, m: etaMin(list[0].km) }) : t('noneOnline');
+}
+function viewPassenger() {
+  const r = S.ride;
+  if (r) {
+    const k = 'r:' + r.id + ':' + r.status + ':' + S.confirmCancel + ':' + lang;
+    const cancelBtns = S.confirmCancel
+      ? `<div class="row"><button class="cta grey" data-act="keep">${esc(t('keep'))}</button><button class="cta red" data-act="cancel-ride">${esc(t('confirmCancel'))}</button></div>`
+      : `<button class="ghost red" data-act="ask-cancel">${esc(t('cancelRide'))}</button>`;
+    const destName = r.dest.label || t('destUnknown');
+    if (r.status === 'searching' || r.status === 'offered') {
+      return { key: k, html: `<div class="center"><div class="spin"></div><h2>${esc(t('searching'))}</h2><p class="muted" id="liveSearch">${esc(t('searchingSub'))}</p></div>
+        <div class="trip">${'<div class="pt"><span class="dot"></span><div><small>' + esc(t('from')) + '</small><b>' + esc(r.pickup.note || t('myPos')) + '</b></div></div>'}<div class="pt"><span class="dot b"></span><div><small>${esc(t('to'))}</small><b>${esc(destName)}</b></div><b>${esc(fdj(r.price))}</b></div></div>${cancelBtns}` };
+    }
+    if (['accepted', 'arrived', 'in_progress'].includes(r.status)) {
+      const d = r.driver || {};
+      const head = r.status === 'accepted' ? `<h2>${esc(t('coming', { n: (d.name || '').split(' ')[0] }))}</h2><p class="muted" id="liveEta"></p>`
+        : r.status === 'arrived' ? `<h2>${esc(t('arrivedP'))}</h2><p class="muted">${esc(t('arrivedSub'))}</p>`
+        : `<h2>${esc(t('inProgress'))}</h2><p class="muted">${esc(t('toDest', { d: destName }))}</p>`;
+      const card = `<div class="drv"><div class="av">${esc((d.name || '?').charAt(0).toUpperCase())}</div><b>${esc(d.name || '')}</b><span class="plate">${esc(d.plate || '')}</span>
+        <small class="muted">${esc(t(d.vehicle || r.vehicle))}${d.model ? ' · ' + esc(d.model) : ''}${d.rating ? ' · ★ ' + esc(num1(d.rating)) : ''}</small></div>`;
+      const contact = d.phone ? `<div class="row" style="margin-top:10px"><a class="pill" href="${esc(telHref(d.phone))}">${SVG.phone}${esc(t('call'))} · ${esc(d.phone)}</a></div><div class="row" style="margin-top:8px"><a class="pill" href="${esc(waHref(d.phone))}" target="_blank" rel="noopener">${esc(t('whatsapp'))}</a></div>` : '';
+      return { key: k + ':' + (d.name || ''), html: `${head}${card}${contact}<p class="meta" style="margin-top:12px">${esc(t('payReminder', { p: fdj(r.price) }))}</p>${r.status !== 'in_progress' ? cancelBtns : ''}` };
+    }
+    if (r.status === 'completed') {
+      return { key: k, html: `<div class="center"><h2>${esc(t('doneP'))}</h2><div class="big">${esc(fdj(r.price))}</div><p>${esc(t('payCash', { p: fdj(r.price) }))}</p>
+        <p class="muted" style="margin-top:16px">${esc(t('rate'))}</p><div class="stars">${[1, 2, 3, 4, 5].map(n => `<button data-act="rate" data-n="${n}" aria-label="${n}">${SVG.star(false)}</button>`).join('')}</div>
+        <button class="ghost" data-act="rate" data-n="0">${esc(t('skip'))}</button></div>` };
+    }
+    if (r.status === 'no_driver') {
+      return { key: k, html: `<h2>${esc(t('noDriver'))}</h2><p class="muted">${esc(t('noDriverSub'))}</p><button class="cta" data-act="retry">${esc(t('retry'))}</button><button class="ghost" data-act="clear-ride">${esc(t('ok'))}</button>` };
+    }
+    return { key: k, html: `<h2>${esc(t('cancelled'))}</h2>${r.cancelled_by === 'admin' ? `<p class="muted">${esc(t('cancelledAdmin'))}</p>` : ''}<button class="cta" data-act="clear-ride">${esc(t('ok'))}</button>` };
+  }
+  if (!S.dest) {
+    return { key: 'home:' + lang + ':' + !!myPos(), html: `<h2>${esc(t('where'))}</h2><div class="trip">${pickupLine(true)}</div>
+      <input class="search" type="search" data-field="q" placeholder="${esc(t('searchPh'))}" value="${esc(S.q)}" aria-label="${esc(t('searchPh'))}">
+      <div class="chips" id="chips">${chipsHtml()}</div><p class="hint" style="margin-top:12px">${esc(t('tapHint'))}</p>` };
+  }
+  const p = myPos();
+  const k = p ? tripKm(p, S.dest) : null;
+  const opt = v => `<button class="opt${S.vehicle === v ? ' sel' : ''}" data-act="veh" data-v="${v}" aria-pressed="${S.vehicle === v}"><span class="vi ${v}">${SVG[v]}</span><b>${esc(t(v))}</b><span class="pr" id="pr-${v}">${k != null ? esc(fdj(price(v, k))) : '–'}</span><small id="av-${v}">${esc(avail(v))}</small></button>`;
+  return { key: 'quote:' + lang + ':' + S.vehicle + ':' + S.dest.lat + ',' + S.dest.lng + ':' + !!p + ':' + S.ordering + ':' + S.orderErr, html: `
+    <div class="trip">${pickupLine(true)}<div class="pt"><span class="dot b"></span><div><small>${esc(t('to'))}</small><b>${esc(S.dest.label)}</b></div><button data-act="clear-dest">${esc(t('change'))}</button></div></div>
+    <div class="opts">${opt('taxi')}${opt('bajaaj')}</div>
+    <p class="meta" id="kmMeta">${k != null ? esc(num1(k)) + ' km · ' : ''}${esc(t('cash'))}</p>
+    <input class="note" data-field="note" maxlength="80" placeholder="${esc(t('notePh'))}" value="${esc(S.note)}" aria-label="${esc(t('notePh'))}">
+    <button class="cta" data-act="order" id="orderBtn" ${!p || S.ordering ? 'disabled' : ''}>${esc(S.ordering ? t('ordering') : t('order', { p: k != null ? fdj(price(S.vehicle, k)) : '' }))}</button>
+    <div class="err" id="orderErr">${esc(S.orderErr || '')}</div>` };
+}
+function viewDriver() {
+  const me = S.me || {}, d = me.driver || {};
+  if (S.offer) {
+    const o = S.offer;
+    return { key: 'offer:' + o.id + ':' + lang, html: `<div class="offer"><div class="cd"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="none" stroke="var(--card)" stroke-width="4"/><circle id="cdRing" cx="18" cy="18" r="16" fill="none" stroke="var(--ok)" stroke-width="4" stroke-dasharray="100.5" stroke-dashoffset="0" stroke-linecap="round"/></svg><b id="cdNum">15</b></div>
+      <h2>${esc(t('newRide'))}</h2><p class="muted">${esc(t(o.vehicle))} · ${esc(t('paxAt', { k: num1(o.pickup_km) }))}${o.passenger && o.passenger.name ? ' · ' + esc(o.passenger.name) : ''}</p>
+      <div class="trip"><div class="pt"><span class="dot"></span><div><small>${esc(t('from'))}</small><b>${esc(spot(o.pickup))}</b></div></div><div class="pt"><span class="dot b"></span><div><small>${esc(t('to'))}</small><b>${esc(o.dest.label || nearLabel(o.dest))}</b></div></div></div>
+      <div class="big">${esc(fdj(o.price))}</div><p class="meta">${esc(t('trip', { k: num1(o.km) }))}</p>
+      <div class="row"><button class="cta grey" data-act="decline">${esc(t('decline'))}</button><button class="cta green" data-act="accept">${esc(t('accept'))}</button></div></div>` };
+  }
+  if (S.dride) {
+    const r = S.dride, px = r.passenger || {}, pname = px.name || '';
+    const call = px.phone ? `<a class="pill" href="${esc(telHref(px.phone))}">${SVG.phone}${esc(t('call'))}</a>` : '';
+    const note = `<p class="meta">${esc(r.pickup.note ? t('pickupNote', { n: r.pickup.note }) + ' · ' + nearLabel(r.pickup) : nearLabel(r.pickup))}</p>`;
+    const leave = S.confirmCancel
+      ? `<div class="row"><button class="cta grey" data-act="keep">${esc(t('keep'))}</button><button class="cta red" data-act="driver-cancel">${esc(t('confirmLeave'))}</button></div>`
+      : `<button class="ghost red" data-act="ask-cancel">${esc(t('cantCome'))}</button>`;
+    const k = 'dride:' + r.id + ':' + r.status + ':' + S.confirmCancel + ':' + lang;
+    if (r.status === 'accepted' || r.status === 'arrived') {
+      return { key: k, html: `<h2>${esc(r.status === 'accepted' ? t('goPick', { n: pname }) : t('waiting', { n: pname }))}</h2>${note}
+        <div class="row" style="margin:10px 0">${call}<a class="pill" href="${esc(mapsHref(r.pickup.lat, r.pickup.lng))}" target="_blank" rel="noopener">${SVG.route}${esc(t('route'))}</a></div>
+        ${px.phone ? `<p class="meta">${esc(px.phone)}</p>` : ''}
+        <button class="cta${r.status === 'arrived' ? ' green' : ''}" data-act="${r.status === 'accepted' ? 'arrived' : 'start'}">${esc(r.status === 'accepted' ? t('arrivedBtn') : t('startBtn'))}</button>${leave}` };
+    }
+    return { key: k, html: `<h2>${esc(t('driving', { d: r.dest.label || t('destUnknown') }))}</h2>
+      <div class="row" style="margin:10px 0"><a class="pill" href="${esc(mapsHref(r.dest.lat, r.dest.lng))}" target="_blank" rel="noopener">${SVG.route}${esc(t('route'))}</a>${call}</div>
+      <button class="cta green" data-act="complete">${esc(t('endBtn', { p: fdj(r.price) }))}</button>` };
+  }
+  if (S.lastDone) {
+    const r = S.lastDone;
+    return { key: 'ddone:' + r.id + ':' + lang, html: `<div class="center"><h2>${esc(t('collect', { p: fdj(r.price) }))}</h2><div class="big">${esc(fdj(r.price))}</div><p class="muted">${esc(t('collectSub'))}</p></div><button class="cta" data-act="done-ok">${esc(t('ok'))}</button>` };
+  }
+  if (d.status === 'pending') {
+    return { key: 'dpend:' + lang, html: `<h2>${esc(t('pending'))}</h2><p class="muted">${esc(t('pendingSub'))}</p><div class="big">${esc(me.code || '')}</div><div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(t('feeRule'))}</div>` };
+  }
+  if (d.status === 'suspended') {
+    return { key: 'dsusp:' + lang, html: `<h2>${esc(t('suspended'))}</h2><p class="muted">${esc(t('suspendedSub'))}</p>` };
+  }
+  const td = S.today || { rides: 0, earned: 0, fee: 0 };
+  const isFree = d.free_until && djToday() <= d.free_until;
+  const on = S.wantOnline;
+  return { key: 'didle:' + lang + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + td.fee + ':' + S.due + ':' + isFree, html: `
+    <h2><span class="led${S.online ? ' on' : ''}"></span>${esc(S.online ? t('isOnline') : t('isOffline'))}</h2>
+    <p class="hint">${esc(myPos() ? t('keepOpen') : t('needPos'))}</p>
+    <button class="cta ${on ? 'grey' : 'green'}" data-act="${on ? 'go-offline' : 'go-online'}">${esc(on ? t('goOffline') : t('goOnline'))}</button>
+    ${!myPos() ? `<button class="ghost" data-act="set-mypos">${esc(t('setMyPos'))}</button>` : ''}
+    <div class="stats"><div class="stat"><b>${esc(td.rides)}</b><small>${esc(t('rides'))}</small></div><div class="stat"><b>${esc(fdj(td.earned))}</b><small>${esc(t('earned'))}</small></div><div class="stat"><b>${esc(isFree ? t('free') : fdj(td.fee))}</b><small>${esc(t('feeToday'))}</small></div></div>
+    <p class="due">${esc(isFree ? t('freeUntil', { d: dayName(d.free_until), p: fdj(d.fee) }) : '')}${isFree && S.due > 0 ? '<br>' : ''}${esc(!isFree || S.due > 0 ? t('due', { p: fdj(S.due) }) : '')}</p>` };
+}
+
+let lastKey = '';
+function render(force) {
+  $('langBtn').textContent = lang === 'fr' ? 'EN' : 'FR';
+  document.documentElement.lang = lang;
+  $('modeTag').textContent = S.mode === 'driver' ? (lang === 'fr' ? 'Chauffeur' : 'Driver') : t('pilot');
+  banners();
+  const sheet = $('sheet');
+  if (!S.mode) { sheet.hidden = true; drawMap(); return; }
+  sheet.hidden = false;
+  const v = S.mode === 'driver' ? viewDriver() : viewPassenger();
+  if (force || v.key !== lastKey) { lastKey = v.key; sheet.innerHTML = v.html; sheet.scrollTop = 0; }
+  live();
+  drawMap();
+}
+// Petites mises à jour sans redessiner le panneau (compte à rebours, délai d'arrivée, disponibilités)
+function live() {
+  if (S.mode === 'passenger') {
+    const r = S.ride;
+    const ls = $('liveSearch');
+    if (ls && r) ls.textContent = r.status === 'offered' && r.offer_left != null ? t('offeredTo', { s: Math.max(0, r.offer_left) }) : t('searchingSub');
+    const le = $('liveEta');
+    if (le && r && r.driver && r.driver.lat != null) {
+      const k = km({ lat: r.driver.lat, lng: r.driver.lng }, r.pickup);
+      le.textContent = k < 0.15 ? t('etaNow') : t('eta', { m: etaMin(k) });
+    }
+    ['taxi', 'bajaaj'].forEach(v => { const el = $('av-' + v); if (el) el.textContent = avail(v); });
+    const pk = $('pkLabel'); if (pk) pk.textContent = pickupLabel();
+    const p = myPos();
+    if (S.dest && p && !S.ride) {
+      const k = tripKm(p, S.dest);
+      ['taxi', 'bajaaj'].forEach(v => { const el = $('pr-' + v); if (el) el.textContent = fdj(price(v, k)); });
+      const m = $('kmMeta'); if (m) m.textContent = num1(k) + ' km · ' + t('cash');
+      const b = $('orderBtn'); if (b && !S.ordering) b.textContent = t('order', { p: fdj(price(S.vehicle, k)) });
+    }
+  }
+  if (S.mode === 'driver' && S.offer) {
+    const left = Math.max(0, Math.ceil((S.offerDeadline - Date.now()) / 1000));
+    const n = $('cdNum'), ring = $('cdRing');
+    if (n) n.textContent = left;
+    if (ring) ring.setAttribute('stroke-dashoffset', String(100.5 * (1 - left / 15)));
+  }
+}
+setInterval(() => {
+  if (S.mode === 'driver' && S.offer && Date.now() > S.offerDeadline + 1500) { S.offer = null; render(); tick(); return; }
+  live();
+}, 1000);
+
+// ---------- Écrans plein écran ----------
+function showScreen(html, name) { S.screen = name || null; const s = $('screen'); s.innerHTML = `<div class="wrap">${html}</div>`; s.hidden = false; s.scrollTop = 0; $('top').hidden = true; }
+function hideScreen() { S.screen = null; $('screen').hidden = true; $('top').hidden = false; render(true); }
+function welcome() {
+  showScreen(`<div class="hero"><svg class="road" viewBox="0 0 100 100"><path d="M16 90L50 14L84 90" fill="none" stroke="#fff" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/><path d="M30 72H70" stroke="#fff" stroke-width="10" stroke-linecap="round"/></svg>
+    <span class="tag">${esc(t('pilot'))}</span><h1>adeeg</h1><p>${esc(t('tagline'))}</p></div>
+    <button class="choice" data-act="choose" data-role="passenger"><span class="vi" style="background:#1f6fb2">${SVG.taxi}</span><span><b>${esc(t('choosePassenger'))}</b><small>${esc(t('choosePassengerSub'))}</small></span></button>
+    <button class="choice" data-act="choose" data-role="driver"><span class="vi" style="background:#12a02b">${SVG.bajaaj}</span><span><b>${esc(t('chooseDriver'))}</b><small>${esc(t('chooseDriverSub'))}</small></span></button>
+    <div class="row" style="margin-top:6px"><button class="pill" data-act="lang" style="justify-content:center">${lang === 'fr' ? 'English' : 'Français'}</button></div>
+    <p class="pilot">${esc(t('pilotNote'))}</p>`, 'welcome');
+}
+function regForm(role) {
+  S.regRole = role;
+  const me = S.me || {}, d = me.driver || {};
+  const phone = (me.phone || '').replace(/^\+253/, '');
+  showScreen(`<button class="back" data-act="${S.me ? 'close' : 'welcome'}">${esc(t('back'))}</button><h2>${esc(role === 'driver' ? t('regD') : t('regP'))}</h2>
+    <form id="regForm" novalidate>
+      <label class="f" for="fName">${esc(t('name'))}</label><input class="inp" id="fName" autocomplete="name" maxlength="40" value="${esc(me.name || '')}" required>
+      <label class="f" for="fPhone">${esc(t('phone'))}</label><div class="phone"><span>+253</span><input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="${esc(t('phonePh'))}" value="${esc(phone)}" required></div>
+      ${role === 'driver' ? `<label class="f">${esc(t('vehicle'))}</label><div class="seg" id="fVeh"><button type="button" data-v="taxi" class="${(d.vehicle || 'taxi') === 'taxi' ? 'sel' : ''}"><span class="vi taxi" style="width:32px;height:32px;border-radius:9px;display:grid;place-items:center">${SVG.taxi}</span>${esc(t('taxi'))}</button><button type="button" data-v="bajaaj" class="${d.vehicle === 'bajaaj' ? 'sel' : ''}"><span class="vi bajaaj" style="width:32px;height:32px;border-radius:9px;display:grid;place-items:center">${SVG.bajaaj}</span>${esc(t('bajaaj'))}</button></div>
+      <label class="f" for="fPlate">${esc(t('plate'))}</label><input class="inp" id="fPlate" maxlength="15" autocapitalize="characters" placeholder="${esc(t('platePh'))}" value="${esc(d.plate || '')}">
+      <label class="f" for="fModel">${esc(t('model'))}</label><input class="inp" id="fModel" maxlength="40" placeholder="${esc(t('modelPh'))}" value="${esc(d.model || '')}">
+      <div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(t('feeRule'))}</div>` : ''}
+      <label class="consent"><input type="checkbox" id="fConsent" ${S.me ? 'checked' : ''}><span>${esc(t('consent'))}</span></label>
+      <div class="err" id="regErr"></div>
+      <button class="cta" id="regBtn" type="submit">${esc(t('continue'))}</button>
+    </form>`, 'reg');
+  const veh = $('fVeh');
+  if (veh) veh.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; veh.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); });
+  $('regForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('regErr'), btn = $('regBtn');
+    if (!$('fConsent').checked) { err.textContent = t('e_CONSENT'); return; }
+    const sel = veh && veh.querySelector('button.sel');
+    btn.disabled = true; btn.textContent = t('saving'); err.textContent = '';
+    try {
+      const me = await rpc('register', {
+        p_role: role, p_name: $('fName').value, p_phone: $('fPhone').value, p_lang: lang,
+        p_vehicle: role === 'driver' ? (sel ? sel.dataset.v : null) : null,
+        p_plate: role === 'driver' ? $('fPlate').value : null,
+        p_model: role === 'driver' ? $('fModel').value : null
+      });
+      S.me = me; setMode(me.role === 'driver' ? 'driver' : 'passenger'); hideScreen(); tick();
+    } catch (ex) { err.textContent = errText(ex); btn.disabled = false; btn.textContent = t('continue'); }
+  });
+}
+async function historyScreen() {
+  showScreen(`<button class="back" data-act="close">${esc(t('back'))}</button><h2>${esc(t('history'))}</h2><div class="list" id="hist"><div class="spin"></div></div>`, 'history');
+  try {
+    const list = await rpc('my_rides');
+    const fmt = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Djibouti' });
+    $('hist').innerHTML = list.length ? list.map(r => `<div class="item"><b>${esc(r.dest.label || t('pinned'))}</b><b class="p">${esc(fdj(r.price))}</b><small>${esc(fmt.format(new Date(r.created_at)))} · ${esc(t(r.vehicle))}</small><small>${esc(t('st_' + r.status))}</small></div>`).join('') : `<p class="muted">${esc(t('noHistory'))}</p>`;
+  } catch (e) { $('hist').innerHTML = `<p class="err">${esc(errText(e))}</p>`; }
+}
+function menuScreen() {
+  showScreen(`<button class="back" data-act="close">${esc(t('back'))}</button><h2>Menu</h2><div class="menu">
+    <button data-act="history">${esc(t('history'))}<span>›</span></button>
+    <button data-act="profile">${esc(t('menuProfile'))}<span>›</span></button>
+    <button data-act="lang">${esc(t('menuLang'))}<span>›</span></button>
+    <button data-act="help">${esc(t('menuHelp'))}<span>›</span></button></div>
+    <p class="pilot">${esc(t('menuCode'))} : <b>${esc((S.me && S.me.code) || '')}</b> · ${esc((S.me && S.me.phone) || '')}</p><p class="pilot">${esc(t('pilotNote'))}</p>`, 'menu');
+}
+function helpScreen() { showScreen(`<button class="back" data-act="close">${esc(t('back'))}</button><h2>${esc(t('menuHelp'))}</h2><p>${esc(t('help'))}</p><div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(t('feeRule'))}</div><p class="pilot">${esc(t('pilotNote'))}</p>`, 'help'); }
+
+// ---------- Actions ----------
+function setMode(m) { S.mode = m; lastKey = ''; fitKey = ''; S.confirmCancel = false; if (m !== 'driver') { S.wantOnline = false; keepAwake(false); } }
+let actx = null;
+function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function ding(delay = 0) {
+  if (!actx) return;
+  try {
+    const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + delay;
+    o.type = 'sine'; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+    o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + 0.55);
+  } catch (e) {}
+}
+function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+
+async function act(a, el) {
+  try {
+    switch (a) {
+      case 'lang': {
+        lang = lang === 'fr' ? 'en' : 'fr'; store.set('adeeg.lang', lang);
+        if (S.screen === 'reg') {
+          const keep = ['fName', 'fPhone', 'fPlate', 'fModel'].map(id => [id, $(id) ? $(id).value : null]);
+          const ok = $('fConsent').checked, v = $('fVeh') && $('fVeh').querySelector('.sel');
+          regForm(S.regRole);
+          keep.forEach(([id, val]) => { if (val != null && $(id)) $(id).value = val; });
+          $('fConsent').checked = ok;
+          if (v && $('fVeh')) $('fVeh').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x.dataset.v === v.dataset.v));
+        } else if (S.screen === 'welcome') welcome();
+        else if (S.screen === 'menu') menuScreen();
+        else if (S.screen === 'history') historyScreen();
+        else if (S.screen === 'help') helpScreen();
+        render(true); break;
+      }
+      case 'menu': menuScreen(); break;
+      case 'close': hideScreen(); break;
+      case 'welcome': welcome(); break;
+      case 'choose': regForm(el.dataset.role); break;
+      case 'profile': welcome(); break;
+      case 'history': historyScreen(); break;
+      case 'help': helpScreen(); break;
+      case 'edit-pickup': S.tapMode = 'pickup'; render(); break;
+      case 'set-mypos': S.tapMode = 'mypos'; render(); break;
+      case 'tap-cancel': S.tapMode = null; render(); break;
+      case 'place': { const p = PLACES.find(x => x.id === el.dataset.id); if (p) { S.dest = { lat: p.lat, lng: p.lng, label: placeName(p) }; S.orderErr = ''; render(); } break; }
+      case 'clear-dest': S.dest = null; S.note = ''; S.orderErr = ''; fitKey = ''; render(); break;
+      case 'veh': S.vehicle = el.dataset.v; S.orderErr = ''; render(); break;
+      case 'order': case 'retry': {
+        const p = myPos();
+        if (!p) { toast(t('e_NOPOS')); break; }
+        if (!S.dest) { S.ride = null; S.rideId = null; render(); break; }
+        S.ordering = true; S.orderErr = ''; render();
+        try {
+          const r = await rpc('request_ride', { p_vehicle: S.vehicle, p_plat: p.lat, p_plng: p.lng, p_note: S.note, p_dlat: S.dest.lat, p_dlng: S.dest.lng, p_dlabel: S.dest.label });
+          S.ride = r; S.rideId = r.id; store.set('adeeg.ride', r.id); S.confirmCancel = false;
+        } catch (e) {
+          if (e.code === 'AUTH') throw e;
+          S.ride = null; S.rideId = null; S.orderErr = errText(e);
+          if (a === 'retry') toast(S.orderErr);
+        }
+        S.ordering = false; render(); schedule(3000); break;
+      }
+      case 'ask-cancel': S.confirmCancel = true; render(); break;
+      case 'keep': S.confirmCancel = false; render(); break;
+      case 'cancel-ride': { const r = await rpc('passenger_cancel', { p_ride: S.ride.id }); S.ride = r; S.confirmCancel = false; render(); break; }
+      case 'clear-ride': S.ride = null; S.rideId = null; store.del('adeeg.ride'); fitKey = ''; render(); tick(); break;
+      case 'rate': {
+        const n = +el.dataset.n;
+        await rpc('rate_ride', { p_ride: S.ride.id, p_stars: n || null });
+        if (n) toast(t('thanks'));
+        S.ride = null; S.rideId = null; store.del('adeeg.ride'); S.dest = null; S.note = ''; fitKey = ''; render(); tick(); break;
+      }
+      case 'go-online': unlockAudio(); S.wantOnline = true; keepAwake(true); render(); tick(); break;
+      case 'go-offline': S.wantOnline = false; keepAwake(false); render(); tick(); break;
+      case 'accept': case 'decline': {
+        const o = S.offer; if (!o) break;
+        S.offer = null; render();
+        try {
+          const r = await rpc('respond_offer', { p_ride: o.id, p_accept: a === 'accept' });
+          if (a === 'accept') { S.dride = r; S.confirmCancel = false; }
+        } catch (e) { toast(e.code === 'TOO_LATE' ? t('tooLate') : errText(e)); }
+        render(); tick(); break;
+      }
+      case 'arrived': case 'start': case 'complete': case 'driver-cancel': {
+        const r = await rpc('driver_action', { p_ride: S.dride.id, p_action: a === 'driver-cancel' ? 'cancel' : a });
+        S.confirmCancel = false;
+        if (a === 'complete') { S.lastDone = r; S.dride = null; }
+        else if (a === 'driver-cancel') S.dride = null;
+        else S.dride = { ...S.dride, ...r, passenger: S.dride.passenger };
+        render(); tick(); break;
+      }
+      case 'done-ok': S.lastDone = null; render(); break;
+      case 'reload': location.reload(); break;
+    }
+  } catch (e) {
+    if (e.code === 'AUTH') { resetAccount(); return; }
+    toast(errText(e));
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  if (b.tagName === 'A') return;
+  e.preventDefault();
+  act(b.dataset.act, b);
+});
+$('sheet').addEventListener('input', e => {
+  const f = e.target.dataset.field; if (!f) return;
+  S[f] = e.target.value;
+  if (f === 'q') $('chips').innerHTML = chipsHtml();
+});
+$('sheet').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.field === 'q') { const first = $('chips').querySelector('[data-act=place]'); if (first) first.click(); } });
+
+// ---------- Synchronisation avec le serveur ----------
+let timer = null, busy = false;
+function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms); }
+async function tick() {
+  if (busy || !S.mode) return;
+  busy = true;
+  let next = 15000;
+  try {
+    next = S.mode === 'driver' ? await pollDriver() : await pollPassenger();
+    if (!S.net) { S.net = true; render(); }
+  } catch (e) {
+    if (e.code === 'AUTH') { busy = false; resetAccount(); return; }
+    if (e.code === 'NETWORK') { S.net = false; render(); next = 5000; }
+    else next = 8000;
+  }
+  busy = false;
+  schedule(next);
+}
+async function pollPassenger() {
+  const p = rideLocksPickup() ? null : myPos();
+  const r = await rpc('passenger_state', { p_ride: S.rideId || null, p_lat: p ? p.lat : null, p_lng: p ? p.lng : null });
+  S.me = r.me; S.nearby = r.nearby || [];
+  const prev = S.ride, cur = r.ride;
+  if (cur && prev && prev.id === cur.id && prev.status !== cur.status) {
+    if (cur.status === 'accepted' && ['searching', 'offered'].includes(prev.status)) { toast(t('found')); buzz(200); }
+    if (cur.status === 'arrived') buzz([300, 150, 300]);
+    if (['searching', 'offered'].includes(cur.status) && ['accepted', 'arrived'].includes(prev.status)) toast(t('driverLeft'));
+  }
+  if (cur) { S.ride = cur; S.rideId = cur.id; store.set('adeeg.ride', cur.id); }
+  else if (!prev || !['cancelled', 'no_driver'].includes(prev.status)) { S.ride = null; S.rideId = null; store.del('adeeg.ride'); }
+  if (S.ride && S.ride.status === 'completed' && S.ride.rated) { S.ride = null; S.rideId = null; store.del('adeeg.ride'); }
+  render();
+  const st = S.ride && S.ride.status;
+  return ['searching', 'offered', 'accepted', 'arrived'].includes(st) ? 3000 : st === 'in_progress' ? 5000 : (document.hidden ? 60000 : 15000);
+}
+async function pollDriver() {
+  const p = myPos();
+  const r = await rpc('driver_poll', { p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_online: S.wantOnline });
+  S.me = r.me; S.online = r.online; S.today = r.today; S.due = r.due; S.dride = r.ride;
+  const prev = S.offer;
+  S.offer = r.offer;
+  if (S.offer) {
+    const deadline = Date.now() + (S.offer.offer_left || 0) * 1000;
+    if (!prev || prev.id !== S.offer.id) { S.offerDeadline = deadline; ding(0); ding(0.7); buzz([400, 200, 400, 200, 400]); }
+    else S.offerDeadline = Math.min(S.offerDeadline, deadline);
+  }
+  if (S.me && S.me.driver && S.me.driver.status !== 'approved') S.wantOnline = false;
+  render();
+  return (S.wantOnline || S.dride || S.offer) ? 4000 : 20000;
+}
+function resetAccount() {
+  store.del('adeeg.token'); store.del('adeeg.ride');
+  S.token = getToken(); S.me = null; S.ride = null; S.rideId = null; setMode(null); render(); welcome();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { if (S.wantOnline) keepAwake(true); tick(); }
+});
+window.addEventListener('resize', () => { fitKey = ''; drawMap(); });
+
+// ---------- Démarrage ----------
+async function boot() {
+  S.token = getToken();
+  startGps();
+  render();
+  try {
+    const me = await rpc('whoami');
+    if (me) { S.me = me; setMode(me.role === 'driver' ? 'driver' : 'passenger'); $('top').hidden = false; render(true); tick(); }
+    else welcome();
+  } catch (e) {
+    showScreen(`<div class="hero"><span class="tag">${esc(t('pilot'))}</span><h1>adeeg</h1><p>${esc(t('loadFail'))}</p></div><button class="cta" data-act="reload">${esc(t('retry'))}</button>`, 'fail');
+  }
+}
+boot();
+}
+</script>
+</body>
+</html>
