@@ -446,7 +446,6 @@ function startGps() {
   navigator.geolocation.watchPosition(p => {
     S.gpsPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
     S.gps = inDj(S.gpsPos) ? 'ok' : 'outside';
-    if (S.gps === 'ok' && !S.centered && !S.manualPos && !fitKey) { S.centered = true; centerOn([S.gpsPos.lat, S.gpsPos.lng], 15); }
     render();
   }, err => { S.gps = err.code === 1 ? 'denied' : 'error'; render(); },
   { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
@@ -473,6 +472,11 @@ function centerOn(ll, z) {
   map.setView(ll, z, { animate: false });
   const h = $('sheet').hidden || window.innerWidth >= 760 ? 0 : $('sheet').offsetHeight;
   if (h) map.panBy([0, (h - 64) / 2], { animate: false });
+}
+// Une fois le panneau affiché, montre la position de la personne au bon endroit
+function centerMe() {
+  if (S.centered || S.gps !== 'ok' || S.manualPos || fitKey) return;
+  S.centered = true; centerOn([S.gpsPos.lat, S.gpsPos.lng], 15);
 }
 function fit(points, key) {
   if (key === fitKey || !points.length) return;
@@ -680,6 +684,7 @@ function render(force) {
   if (force || v.key !== lastKey) { lastKey = v.key; sheet.innerHTML = v.html; sheet.scrollTop = 0; }
   live();
   drawMap();
+  centerMe();
 }
 // Petites mises à jour sans redessiner le panneau (compte à rebours, délai d'arrivée, disponibilités)
 function live() {
@@ -780,7 +785,7 @@ function menuScreen() {
 function helpScreen() { showScreen(`<button class="back" data-act="close">${esc(t('back'))}</button><h2>${esc(t('menuHelp'))}</h2><p>${esc(t('help'))}</p><div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(t('feeRule'))}</div><p class="pilot">${esc(t('pilotNote'))}</p>`, 'help'); }
 
 // ---------- Actions ----------
-function setMode(m) { S.mode = m; lastKey = ''; fitKey = ''; S.confirmCancel = false; if (m !== 'driver') { S.wantOnline = false; keepAwake(false); } }
+function setMode(m) { S.mode = m; lastKey = ''; fitKey = ''; S.centered = false; S.confirmCancel = false; if (m !== 'driver') { S.wantOnline = false; keepAwake(false); } }
 let actx = null;
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
 function ding(delay = 0) {
