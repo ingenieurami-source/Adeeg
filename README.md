@@ -45,7 +45,7 @@ update app.accounts set is_admin = true where code = 'CODE_AFFICHÉ';
 - Paiement en espèces uniquement ; l'intégration WaafiPay reste à faire côté serveur (Edge Function), avec les clés gardées en secret.
 - Le chauffeur doit garder la page ouverte à l'écran : un navigateur en arrière-plan ne reçoit plus les courses.
 - La distance est à vol d'oiseau × 1,35, pas un vrai itinéraire routier.
-- Les repères de la liste de destinations ont des positions approximatives.
+- Les repères de la liste de destinations sont relevés sur OpenStreetMap ; celui de PK12 est à confirmer sur place.
 - Les tuiles de carte viennent d'OpenStreetMap, ce qui convient à un essai ; pour un vrai lancement, prendre un fournisseur de tuiles.
 - Données hébergées à Paris : à déclarer à la CNDP avec le reste du traitement.
 
