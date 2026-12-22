@@ -1,7 +1,7 @@
 {
-  "name": "Adeeg · taxis et bajaaj",
+  "name": "Adeeg · taxis à Djibouti",
   "short_name": "Adeeg",
-  "description": "Commandez un taxi ou un bajaaj à Djibouti. Version pilote.",
+  "description": "Commandez un taxi à Djibouti, au prix affiché avant la course. Version pilote.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

@@ -119,6 +119,11 @@ returns boolean language sql immutable set search_path = pg_catalog as $$
   select lat between 10.9 and 12.8 and lng between 41.7 and 43.5
 $$;
 
+-- Bajaaj en attente : le pilote commence avec les taxis. Pour les remettre, renvoyer true ici
+-- ET passer BAJAAJ_ON à true dans index.html.
+create or replace function app.bajaaj_on()
+returns boolean language sql immutable set search_path = pg_catalog as $$ select false $$;
+
 -- Les bajaaj n'ont le droit de circuler qu'à Balbala (à l'ouest de l'oued d'Ambouli).
 -- Contour relevé sur OpenStreetMap, à confirmer avec le ministère ; même tracé dans index.html.
 create or replace function app.in_balbala(lat float8, lng float8)
@@ -290,6 +295,7 @@ begin
   end if;
   if p_role = 'driver' then
     if p_vehicle is null or p_vehicle not in ('taxi','bajaaj') then raise exception 'BAD_VEHICLE'; end if;
+    if p_vehicle = 'bajaaj' and not app.bajaaj_on() then raise exception 'BAJAAJ_OFF'; end if;
     v_plate := upper(trim(coalesce(p_plate, '')));
     if char_length(v_plate) < 2 or char_length(v_plate) > 15 then raise exception 'BAD_PLATE'; end if;
     insert into app.drivers(account_id, vehicle, plate, model)
@@ -344,6 +350,7 @@ begin
   a := app.auth(p_token);
   perform pg_advisory_xact_lock(4242);
   if p_vehicle is null or p_vehicle not in ('taxi','bajaaj') then raise exception 'BAD_INPUT'; end if;
+  if p_vehicle = 'bajaaj' and not app.bajaaj_on() then raise exception 'BAJAAJ_OFF'; end if;
   if p_plat is null or p_dlat is null or not app.in_dj(p_plat, p_plng) or not app.in_dj(p_dlat, p_dlng) then
     raise exception 'OUT_OF_AREA';
   end if;

@@ -1,6 +1,7 @@
 # Adeeg · version pilote
 
-Application web de réservation de taxis et de bajaaj à Djibouti, pour un essai avec une dizaine de chauffeurs.
+Application web de réservation de taxis à Djibouti, pour un essai avec une dizaine de chauffeurs.
+Les bajaaj sont prévus dans une deuxième étape : tout est prêt, mais désactivé (voir « Remettre les bajaaj »).
 Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 
 - `index.html` : l'application passager et chauffeur (français et anglais)
@@ -41,6 +42,13 @@ Ouvrir `admin.html`, créer l'accès, puis exécuter dans Supabase (SQL Editor),
 ```sql
 update app.accounts set is_admin = true where code = 'CODE_AFFICHÉ';
 ```
+
+## Remettre les bajaaj
+
+1. Dans `index.html`, passer `BAJAAJ_ON` à `true`. Remettre « taxis et bajaaj » dans le titre de la page et dans `manifest.webmanifest`.
+2. Dans Supabase, faire renvoyer `true` à la fonction `app.bajaaj_on()` (`supabase/schema.sql`).
+
+Avant cela : limites de la zone de Balbala confirmées par le ministère et prix vérifiés avec les chauffeurs.
 
 ## Limites connues du pilote
 
