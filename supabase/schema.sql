@@ -95,11 +95,12 @@ returns float8 language sql immutable set search_path = pg_catalog as $$
     + cos(radians(lat1)) * cos(radians(lat2)) * power(sin(radians(lng2 - lng1) / 2), 2)))
 $$;
 
--- Tarifs du plan de lancement (FDJ, arrondis aux 50 supérieurs)
+-- Tarifs des courses (FDJ, arrondis aux 50 les plus proches), calés sur les prix réels :
+-- Héron-centre 500 FDJ, centre-PK12 1 500 FDJ ; le bajaaj est à la moitié du taxi
 create or replace function app.price(v text, km numeric)
 returns int language sql immutable set search_path = pg_catalog as $$
-  select case when v = 'taxi' then greatest(500, (ceil((400 + 110 * km) / 50) * 50)::int)
-              else greatest(200, (ceil((150 + 60 * km) / 50) * 50)::int) end
+  select case when v = 'taxi' then greatest(500, (round((100 + 110 * km) / 50) * 50)::int)
+              else greatest(200, (round((50 + 55 * km) / 50) * 50)::int) end
 $$;
 
 -- Tarif journalier du chauffeur (FDJ), à la place d'une commission sur les courses
