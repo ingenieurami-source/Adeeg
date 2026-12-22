@@ -8,6 +8,8 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 - `admin.html` : l'espace d'administration (validation des chauffeurs, courses, versements)
 - `supabase/schema.sql` : la base de données et toute la logique des courses
 - `vendor/` : Leaflet 1.9.4 (carte), servi depuis le site lui-même
+- `lieux.js` : quartiers et lieux de la recherche (nom, position, autres orthographes dans `alt`, `top: 1` pour ceux affichés d'office). Après une modification, augmenter le numéro `lieux.js?v=…` dans `index.html` et `admin.html`
+- Un quartier manquant s'ajoute aussi sans toucher au code : espace administrateur, section « Quartiers et lieux »
 
 ## Fonctionnement
 

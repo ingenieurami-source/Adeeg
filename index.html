@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Adeeg · taxis à Djibouti</title>
 <meta name="description" content="Commandez un taxi à Djibouti, au prix affiché avant la course. Version pilote.">
 <meta name="theme-color" content="#1f6fb2">
@@ -56,10 +56,20 @@ a{color:var(--pri)}
 <div id="map" role="application" aria-label="Carte"></div>
 
 <style>
-.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;max-height:66vh;overflow:auto;background:var(--bg);
-  border-radius:22px 22px 0 0;box-shadow:var(--shadow);padding:10px 16px calc(env(safe-area-inset-bottom) + 18px)}
-.sheet::before{content:"";display:block;width:42px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
-@media(min-width:760px){.sheet{left:16px;right:auto;width:420px;bottom:16px;border-radius:22px;max-height:calc(100vh - 110px)}}
+.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;max-height:62vh;max-height:62dvh;display:flex;flex-direction:column;background:var(--bg);
+  border-radius:22px 22px 0 0;box-shadow:var(--shadow)}
+.sheet[hidden]{display:none}
+.grab{flex:none;display:grid;justify-items:center;gap:8px;width:100%;border:0;background:none;padding:10px 16px 9px;touch-action:none}
+.grab i{width:42px;height:5px;border-radius:9px;background:var(--line)}
+.grab span{display:none}
+.sheet .body{overflow:auto;overscroll-behavior:contain;padding:3px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.sheet.min .body{display:none}
+.sheet.min .grab{padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
+.sheet.min .grab span{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;font:600 17px/1.2 Poppins,Inter,sans-serif}
+.grab small{flex:none;font:600 14px/1 Inter,sans-serif;color:var(--pri)}
+.sheet.full{max-height:calc(100vh - 66px);max-height:calc(100dvh - 66px)}
+.sheet.full h2,.sheet.full .trip,.sheet.full .tail{display:none}
+@media(min-width:760px){.sheet,.sheet.full{left:16px;right:auto;width:420px;bottom:16px;border-radius:22px;max-height:calc(100vh - 110px)}}
 .sheet h2{font-size:22px;margin-bottom:10px}
 .sheet p{margin:6px 0}
 .muted{color:var(--muted)}
@@ -86,6 +96,7 @@ a{color:var(--pri)}
 .pt button{border:0;background:none;color:var(--pri);font-weight:600;font-size:14px;padding:8px 0 8px 8px}
 .search{width:100%;min-height:48px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:var(--bg);font-size:16px;margin:6px 0 10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip.more{border-color:var(--pri);color:var(--pri);font-weight:600}
 .chip{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:9px 14px;font-size:15px;font-weight:500}
 .opts{display:grid;gap:10px;margin:10px 0}
 .opt{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:16px;padding:12px 14px}
@@ -124,7 +135,7 @@ a{color:var(--pri)}
 .cd b{position:absolute;inset:0;display:grid;place-items:center;font:700 20px/1 Poppins,sans-serif}
 .err{color:var(--acc);font-size:14px;min-height:20px;margin-top:6px}
 </style>
-<section class="sheet" id="sheet" hidden aria-live="polite"></section>
+<section class="sheet" id="sheet" hidden><button class="grab" id="grab" data-act="sheet-toggle"><i></i><span><b id="mini"></b><small id="miniAct"></small></span></button><div class="body" id="sheetBody" aria-live="polite"></div></section>
 
 <style>
 .screen{position:fixed;inset:0;z-index:1100;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 24px)}
@@ -177,6 +188,7 @@ label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/leaflet.js"></script>
+<script src="lieux.js?v=2"></script>
 <script>
 {
 // ---------- Réglages ----------
@@ -185,26 +197,8 @@ const CFG = {
   key: 'sb_publishable_FK7p0nZcuD0poYUSVqm_pA_M6fFVA_-'
 };
 const CENTER = [11.5890, 43.1450];
-// Positions relevées sur OpenStreetMap (PK12 : carrefour RN1-RN3, à confirmer sur place)
-const PLACES = [
-  { id: 'centre', fr: 'Centre-ville (place Menelik)', en: 'City centre (Menelik Square)', lat: 11.5948, lng: 43.1471 },
-  { id: 'serpent', fr: 'Plateau du Serpent', en: 'Plateau du Serpent', lat: 11.6067, lng: 43.1539 },
-  { id: 'heron', fr: 'Îlot du Héron', en: 'Îlot du Héron', lat: 11.6200, lng: 43.1493 },
-  { id: 'peltier', fr: 'Hôpital Peltier', en: 'Peltier Hospital', lat: 11.6089, lng: 43.1540 },
-  { id: 'port', fr: 'Port de Djibouti', en: 'Port of Djibouti', lat: 11.6091, lng: 43.1371 },
-  { id: 'arhiba', fr: 'Cité Arhiba', en: 'Cité Arhiba', lat: 11.5809, lng: 43.1380 },
-  { id: 'q7', fr: 'Quartier 7', en: 'Quartier 7', lat: 11.5761, lng: 43.1420 },
-  { id: 'gabode', fr: 'Cité Gabode', en: 'Cité Gabode', lat: 11.5696, lng: 43.1457 },
-  { id: 'haramous', fr: 'Haramous', en: 'Haramous', lat: 11.5655, lng: 43.1652 },
-  { id: 'aeroport', fr: 'Aéroport', en: 'Airport', lat: 11.5530, lng: 43.1492 },
-  { id: 'cheikhosman', fr: 'Cité Cheikh Osman', en: 'Cité Cheikh Osman', lat: 11.5566, lng: 43.1222 },
-  { id: 'balbala', fr: 'Balbala', en: 'Balbala', lat: 11.5560, lng: 43.1128 },
-  { id: 'barwaqo', fr: 'Cité Barwaqo', en: 'Cité Barwaqo', lat: 11.5674, lng: 43.1095 },
-  { id: 'hayabley', fr: 'Hayabley', en: 'Hayabley', lat: 11.5705, lng: 43.0964 },
-  { id: 'pk12', fr: 'PK12', en: 'PK12', lat: 11.5562, lng: 43.0691 },
-  { id: 'doraleh', fr: 'Port de Doraleh', en: 'Doraleh Port', lat: 11.5912, lng: 43.0693 },
-  { id: 'nagad', fr: 'Gare de Nagad', en: 'Nagad railway station', lat: 11.5234, lng: 43.1281 }
-];
+// Lieux de lieux.js + ceux ajoutés depuis l'espace administrateur
+const PLACES = window.LIEUX.slice();
 
 // Bajaaj en attente : le pilote commence avec les taxis. Pour les remettre, passer à true ici
 // ET dans la fonction app.bajaaj_on() du serveur (supabase/schema.sql).
@@ -234,8 +228,10 @@ const T = {
     consent: 'J’accepte qu’Adeeg utilise mon nom, mon numéro et ma position uniquement pour organiser les courses. Mon numéro n’est montré qu’au chauffeur ou au passager de ma course.',
     continue: 'Continuer', saving: 'Enregistrement…',
     where: 'Où allez-vous ?', from: 'Départ', to: 'Arrivée', myPos: 'Ma position', chosenPos: 'Point choisi sur la carte',
-    change: 'Modifier', searchPh: 'Rechercher un quartier', tapHint: 'Ou touchez la carte à l’endroit où vous allez.',
-    near: 'Près de {p}', pinned: 'Point sur la carte', noPlace: 'Aucun quartier trouvé. Touchez la carte.',
+    change: 'Modifier', searchPh: 'Rechercher un quartier', tapHint: 'Quartier absent de la liste ? Choisissez l’endroit sur la carte.',
+    onMap: 'Sur la carte', destPh: 'Quartier ou point sur la carte', setDest: 'Touchez votre destination sur la carte.', nextDest: 'Départ noté. Touchez maintenant votre destination.',
+    allPlaces: 'Tous les quartiers ({n})', fewer: 'Liste courte', didYou: 'Vouliez-vous dire :', fold: 'Replier le panneau', unfold: 'Déplier', backList: 'Retour à la liste', back1: 'Retour', driverMini: 'Mon tableau de bord',
+    near: 'Près de {p}', pinned: 'Point sur la carte', noPlace: 'Ce nom n’est pas dans la liste.',
     locating: 'Recherche de votre position…', noGps: 'Position introuvable. Touchez la carte pour indiquer où vous êtes.',
     outside: 'Votre position semble hors de Djibouti. Touchez la carte pour indiquer où vous êtes.',
     setPickup: 'Touchez la carte là où vous êtes.', setMyPos: 'Touchez la carte là où se trouve votre véhicule.', cancelShort: 'Annuler',
@@ -287,8 +283,10 @@ const T = {
     consent: 'I agree that Adeeg uses my name, number and location only to arrange rides. My number is shown only to the driver or passenger of my ride.',
     continue: 'Continue', saving: 'Saving…',
     where: 'Where to?', from: 'Pickup', to: 'Drop-off', myPos: 'My location', chosenPos: 'Point picked on the map',
-    change: 'Change', searchPh: 'Search a neighbourhood', tapHint: 'Or tap the map where you want to go.',
-    near: 'Near {p}', pinned: 'Point on the map', noPlace: 'No neighbourhood found. Tap the map.',
+    change: 'Change', searchPh: 'Search a neighbourhood', tapHint: 'Not in the list? Pick the spot on the map.',
+    onMap: 'On the map', destPh: 'Neighbourhood or point on the map', setDest: 'Tap your destination on the map.', nextDest: 'Pickup saved. Now tap your destination.',
+    allPlaces: 'All neighbourhoods ({n})', fewer: 'Short list', didYou: 'Did you mean:', fold: 'Fold the panel', unfold: 'Open', backList: 'Back to the list', back1: 'Back', driverMini: 'My dashboard',
+    near: 'Near {p}', pinned: 'Point on the map', noPlace: 'This name is not in the list.',
     locating: 'Finding your location…', noGps: 'Location not found. Tap the map to show where you are.',
     outside: 'Your location seems outside Djibouti. Tap the map to show where you are.',
     setPickup: 'Tap the map where you are.', setMyPos: 'Tap the map where your vehicle is.', cancelShort: 'Cancel',
@@ -391,7 +389,7 @@ const SVG = {
 // ---------- État ----------
 const S = {
   token: null, me: null, mode: null,
-  gps: 'pending', gpsPos: null, manualPos: null, tapMode: null, centered: false,
+  gps: 'pending', gpsPos: null, manualPos: null, tapMode: null, tapNext: false, centered: false, sheetMin: false, searching: false, stage: '', allPlaces: false,
   dest: null, vehicle: 'taxi', note: '', q: '',
   ride: null, rideId: store.get('adeeg.ride'), nearby: [], confirmCancel: false, ordering: false,
   wantOnline: false, online: false, offer: null, offerDeadline: 0, dride: null, today: null, due: 0, lastDone: null,
@@ -433,7 +431,7 @@ function toast(msg) {
 function banners() {
   const b = [];
   if (!S.net) b.push(`<div class="banner warn">${esc(t('net'))}</div>`);
-  if (S.tapMode) b.push(`<div class="banner tap">${esc(t(S.tapMode === 'pickup' ? 'setPickup' : 'setMyPos'))}<button data-act="tap-cancel">${esc(t('cancelShort'))}</button></div>`);
+  if (S.tapMode) b.push(`<div class="banner tap">${esc(t(S.tapMode === 'pickup' ? 'setPickup' : S.tapMode === 'dest' ? (S.tapNext ? 'nextDest' : 'setDest') : 'setMyPos'))}<button data-act="tap-cancel">${esc(t('cancelShort'))}</button></div>`);
   else if (S.mode && !myPos() && S.gps !== 'pending' && !rideLocksPickup()) b.push(`<div class="banner warn">${esc(t(S.gps === 'outside' ? 'outside' : 'noGps'))}</div>`);
   $('banners').innerHTML = b.join('');
 }
@@ -530,37 +528,110 @@ function drawMap() {
 map.on('click', e => {
   const ll = { lat: e.latlng.lat, lng: e.latlng.lng };
   if (!inDj(ll)) return;
-  if (S.tapMode) {
+  const passenger = S.mode === 'passenger' && !rideLocksPickup() && !S.ride;
+  // Point de départ touché : si la destination manque, on la demande tout de suite sur la carte
+  const setPickup = () => {
     S.manualPos = { ...ll, manual: true }; S.tapMode = null;
-    toast(t('pickupSet')); render(); tick(); return;
-  }
-  if (S.mode === 'passenger' && !rideLocksPickup() && !S.ride) {
-    if (!myPos()) { S.manualPos = { ...ll, manual: true }; render(); tick(); return; }
-    const near = PLACES.map(p => ({ p, d: km(ll, p) })).sort((a, b) => a.d - b.d)[0];
-    S.dest = { ...ll, label: near && near.d < 1.2 ? t('near', { p: placeName(near.p) }) : t('pinned') };
+    if (passenger && !S.dest) { S.tapMode = 'dest'; S.tapNext = true; } else toast(t('pickupSet'));
+    render(); tick();
+  };
+  if (S.tapMode && S.tapMode !== 'dest') { setPickup(); return; }
+  if (passenger) {
+    if (S.dest && !S.tapMode) return; // un appui sur la carte ne change pas une destination déjà choisie
+    if (!S.tapMode && !myPos()) { setPickup(); return; }
+    S.dest = { ...ll, label: nearLabel(ll) }; S.tapMode = null; S.tapNext = false; S.orderErr = '';
     render();
   } else if (S.mode === 'driver' && !myPos()) {
     S.manualPos = { ...ll, manual: true }; render(); tick();
   }
 });
 
+// Dès qu'on déplace la carte, le panneau se replie pour la laisser voir (sauf pendant une offre de course)
+map.on('dragstart', () => { if (S.mode && !S.offer && !S.sheetMin && !S.tapMode) { S.sheetMin = true; S.searching = false; sheetLook(); } });
+
 // ---------- Vues du panneau du bas ----------
+function sheetLook() {
+  const sh = $('sheet'), min = !!(S.sheetMin || S.tapMode);
+  sh.classList.toggle('min', min);
+  sh.classList.toggle('full', S.searching && !min);
+  const r = S.ride;
+  let m = '';
+  if (S.tapMode && S.tapMode !== 'dest') m = pickupLabel();
+  else if (S.mode === 'driver') m = S.dride ? (S.dride.dest && S.dride.dest.label) || t('destUnknown') : t('driverMini');
+  else if (r) { const h = $('sheetBody').querySelector('h2'); m = h ? h.textContent : ''; }
+  else if (S.dest) { const p = myPos(); m = S.dest.label + (p ? ' · ' + fdj(price(S.vehicle, tripKm(p, S.dest))) : ''); }
+  else m = t('where');
+  $('mini').textContent = m;
+  $('miniAct').textContent = S.tapMode ? (S.tapMode === 'dest' ? t('backList') : t('back1')) : t('unfold');
+  $('grab').setAttribute('aria-expanded', String(!min));
+  $('grab').setAttribute('aria-label', min ? m + ' · ' + $('miniAct').textContent : t('fold'));
+}
+function foldSheet(on) {
+  if (S.offer && on) return;
+  S.sheetMin = on; S.searching = false;
+  if (document.activeElement && $('sheet').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
+  sheetLook(); fitKey = ''; drawMap();
+}
+
 function pickupLabel() {
   const p = myPos();
-  return p ? (p.manual ? t('chosenPos') : t('myPos') + (p.acc ? ` · ±${p.acc} m` : '')) : t('locating');
+  return p ? (p.manual ? nearLabel(p) : t('myPos') + (p.acc ? ` · ±${p.acc} m` : '')) : t('locating');
 }
 function pickupLine(editable) {
   return `<div class="pt"><span class="dot"></span><div><small>${esc(t('from'))}</small><b id="pkLabel">${esc(pickupLabel())}</b></div>${editable ? `<button data-act="edit-pickup">${esc(t('change'))}</button>` : ''}</div>`;
 }
 function nearLabel(pt) {
   const near = PLACES.map(p => ({ p, d: km(pt, p) })).sort((a, b) => a.d - b.d)[0];
-  return near && near.d < 1.5 ? t('near', { p: placeName(near.p) }) : t('pinned');
+  return near && near.d < 1.2 ? t('near', { p: placeName(near.p) }) : t('pinned');
 }
 const spot = pt => pt.note ? pt.note + ' · ' + nearLabel(pt) : nearLabel(pt);
 function chipsHtml() {
-  const q = S.q.trim().toLowerCase();
-  const list = PLACES.filter(p => !q || p.fr.toLowerCase().includes(q) || p.en.toLowerCase().includes(q));
-  return list.length ? list.map(p => `<button class="chip" data-act="place" data-id="${p.id}">${esc(placeName(p))}</button>`).join('') : `<p class="hint">${esc(t('noPlace'))}</p>`;
+  const chip = p => `<button class="chip" data-act="place" data-id="${esc(p.id)}">${esc(placeName(p))}</button>`;
+  const byName = (a, b) => placeName(a).localeCompare(placeName(b), 'fr', { numeric: true });
+  if (!S.q.trim()) {
+    const list = S.allPlaces ? PLACES.slice().sort(byName) : PLACES.filter(p => p.top);
+    return list.map(chip).join('') + `<button class="chip more" data-act="all-places">${esc(S.allPlaces ? t('fewer') : t('allPlaces', { n: PLACES.length }))}</button>`;
+  }
+  const { list, close } = findPlaces(S.q);
+  const map1 = `<button class="chip more" data-act="pick-dest">${esc(t('onMap'))}</button>`;
+  if (list.length) return list.map(chip).join('');
+  return `<p class="hint" style="width:100%">${esc(t('noPlace'))}${close.length ? ' ' + esc(t('didYou')) : ''}</p>` + close.map(chip).join('') + map1;
+}
+// Recherche tolérante : accents, espaces et orthographes courantes (Cheick / Cheikh, Barwako / Barwaqo, Hayableh / Hayabley, Q7…)
+function fold(s) {
+  return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\bq\s*(\d)/g, 'quartier $1').replace(/[^a-z0-9]+/g, '')
+    .replace(/ou/g, 'u').replace(/ck|q|c(?!h)/g, 'k').replace(/ch/g, 'x').replace(/h/g, '').replace(/y/g, 'i').replace(/ei|ai/g, 'e')
+    .replace(/dj/g, 'j').replace(/(.)\1+/g, '$1');
+}
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) { const tmp = row[j]; row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = tmp; }
+  }
+  return row[b.length];
+}
+function findPlaces(text) {
+  const q = fold(text), words = text.trim().split(/\s+/).map(fold).filter(Boolean);
+  if (!q) return { list: [], close: [] };
+  const hits = PLACES.map(p => {
+    const names = [p.fr, p.en, p.alt].filter(Boolean), f = names.map(fold), all = f.join('|');
+    const words2 = names.join(' ').split(/[^\p{L}\p{N}]+/u).map(fold).filter(Boolean);
+    let s = 0;
+    if (f[0] === q) s = 5; else if (f[0].startsWith(q)) s = 4; else if (words2.some(w => w.startsWith(q))) s = 3;
+    else if (words.every(w => words2.some(x => x.startsWith(w)))) s = 2; else if (all.includes(q)) s = 1;
+    const d = q.length < 4 ? 9 : Math.min(distance(q, f[0]), ...words2.map(w => w.length < 4 ? 9 : distance(q, w)));
+    return { p, s, d };
+  });
+  const by = (a, b) => b.s - a.s || placeName(a.p).localeCompare(placeName(b.p), 'fr', { numeric: true });
+  return { list: hits.filter(h => h.s).sort(by).slice(0, 30).map(h => h.p),
+    close: hits.filter(h => h.d <= (q.length > 6 ? 3 : 2)).sort((a, b) => a.d - b.d).slice(0, 5).map(h => h.p) };
+}
+async function loadPlaces() {
+  const add = list => { (list || []).forEach(x => { if (!PLACES.some(p => p.id === x.id)) PLACES.push({ id: x.id, fr: x.name, lat: x.lat, lng: x.lng }); }); const c = $('chips'); if (c) c.innerHTML = chipsHtml(); };
+  try { const list = await rpc('list_places'); store.set('adeeg.places', JSON.stringify(list)); add(list); }
+  catch (e) { try { add(JSON.parse(store.get('adeeg.places') || '[]')); } catch (e2) {} }
 }
 function avail(v) {
   const list = S.nearby.filter(n => n.v === v);
@@ -599,9 +670,10 @@ function viewPassenger() {
     return { key: k, html: `<h2>${esc(t('cancelled'))}</h2>${r.cancelled_by === 'admin' ? `<p class="muted">${esc(t('cancelledAdmin'))}</p>` : ''}<button class="cta" data-act="clear-ride">${esc(t('ok'))}</button>` };
   }
   if (!S.dest) {
-    return { key: 'home:' + lang + ':' + !!myPos(), html: `<h2>${esc(t('where'))}</h2><div class="trip">${pickupLine(true)}</div>
+    return { key: 'home:' + lang, html: `<h2>${esc(t('where'))}</h2><div class="trip">${pickupLine(true)}
+        <div class="pt"><span class="dot b"></span><div><small>${esc(t('to'))}</small><b class="muted">${esc(t('destPh'))}</b></div><button data-act="pick-dest">${esc(t('onMap'))}</button></div></div>
       <input class="search" type="search" data-field="q" placeholder="${esc(t('searchPh'))}" value="${esc(S.q)}" aria-label="${esc(t('searchPh'))}">
-      <div class="chips" id="chips">${chipsHtml()}</div><p class="hint" style="margin-top:12px">${esc(t('tapHint'))}</p>` };
+      <div class="chips" id="chips">${chipsHtml()}</div><p class="hint tail" style="margin-top:12px">${esc(t('tapHint'))}</p>` };
   }
   const p = myPos();
   const k = p ? tripKm(p, S.dest) : null;
@@ -681,7 +753,11 @@ function render(force) {
   if (!S.mode) { sheet.hidden = true; drawMap(); return; }
   sheet.hidden = false;
   const v = S.mode === 'driver' ? viewDriver() : viewPassenger();
-  if (force || v.key !== lastKey) { lastKey = v.key; sheet.innerHTML = v.html; sheet.scrollTop = 0; }
+  // Nouvelle étape (destination choisie, chauffeur trouvé, offre…) : le panneau se rouvre
+  const stage = S.mode + ':' + (S.mode === 'driver' ? (S.offer ? 'o' + S.offer.id : S.dride ? S.dride.status : S.lastDone ? 'done' : 'idle') : S.ride ? S.ride.status : S.dest ? 'quote' : 'home');
+  if (stage !== S.stage) { S.stage = stage; S.sheetMin = false; S.searching = false; }
+  if (force || v.key !== lastKey) { lastKey = v.key; const b = $('sheetBody'); b.innerHTML = v.html; b.scrollTop = 0; }
+  sheetLook();
   live();
   drawMap();
   centerMe();
@@ -831,10 +907,19 @@ async function act(a, el) {
       case 'profile': welcome(); break;
       case 'history': historyScreen(); break;
       case 'help': helpScreen(); break;
-      case 'edit-pickup': S.tapMode = 'pickup'; render(); break;
+      case 'edit-pickup': { S.tapMode = 'pickup'; const p = myPos(); render(); if (p) centerOn([p.lat, p.lng], 16); break; }
+      case 'pick-dest': S.tapMode = 'dest'; S.tapNext = false; S.q = ''; lastKey = ''; render(); map.setZoom(14, { animate: false }); break;
+      case 'all-places': S.allPlaces = !S.allPlaces; $('chips').innerHTML = chipsHtml(); break;
+      case 'sheet-toggle': {
+        if (swiped) { swiped = false; break; }
+        if (S.tapMode) { S.tapMode = null; S.tapNext = false; S.sheetMin = false; render(); }
+        else if (S.searching) { S.searching = false; S.q = ''; lastKey = ''; render(); }
+        else foldSheet(!S.sheetMin);
+        break;
+      }
       case 'set-mypos': S.tapMode = 'mypos'; render(); break;
-      case 'tap-cancel': S.tapMode = null; render(); break;
-      case 'place': { const p = PLACES.find(x => x.id === el.dataset.id); if (p) { S.dest = { lat: p.lat, lng: p.lng, label: placeName(p) }; S.orderErr = ''; render(); } break; }
+      case 'tap-cancel': S.tapMode = null; S.tapNext = false; S.sheetMin = false; render(); break;
+      case 'place': { const p = PLACES.find(x => x.id === el.dataset.id); if (p) { S.dest = { lat: p.lat, lng: p.lng, label: placeName(p) }; S.q = ''; S.orderErr = ''; render(); } break; }
       case 'clear-dest': S.dest = null; S.note = ''; S.orderErr = ''; fitKey = ''; render(); break;
       case 'veh': S.vehicle = el.dataset.v; S.orderErr = ''; render(); break;
       case 'order': case 'retry': {
@@ -903,6 +988,26 @@ $('sheet').addEventListener('input', e => {
 });
 $('sheet').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.field === 'q') { const first = $('chips').querySelector('[data-act=place]'); if (first) first.click(); } });
 
+// La recherche occupe tout l'écran au-dessus du clavier, pour voir les résultats
+$('sheet').addEventListener('focusin', e => { if (e.target.dataset.field === 'q' && !S.searching) { S.searching = true; sheetLook(); $('sheetBody').scrollTop = 0; } });
+// Glisser le panneau vers le bas le replie, vers le haut le déplie
+let swiped = false, drag = null;
+$('sheet').addEventListener('touchstart', e => { const x = e.touches[0]; drag = { x: x.clientX, y: x.clientY, grab: !!e.target.closest('#grab'), top: $('sheetBody').scrollTop <= 0 }; }, { passive: true });
+$('sheet').addEventListener('touchend', e => {
+  if (!drag) return;
+  const x = e.changedTouches[0], dy = x.clientY - drag.y, dx = Math.abs(x.clientX - drag.x), g = drag; drag = null;
+  if (S.tapMode || Math.abs(dy) < (g.grab ? 18 : 70) || dx > Math.abs(dy)) return;
+  if (dy > 0 && (g.grab || g.top) && !S.sheetMin) foldSheet(true);
+  else if (dy < 0 && g.grab && S.sheetMin) foldSheet(false);
+  else return;
+  if (g.grab) { swiped = true; setTimeout(() => { swiped = false; }, 350); }
+}, { passive: true });
+// Navigateurs où le clavier recouvre la page (iPhone) : on remonte le panneau
+if (window.visualViewport) {
+  const vv = window.visualViewport, lift = () => { const k = Math.max(0, window.innerHeight - vv.height - vv.offsetTop), sh = $('sheet'); sh.style.bottom = k > 80 ? k + 'px' : ''; sh.style.maxHeight = k > 80 ? (vv.height - 66) + 'px' : ''; };
+  vv.addEventListener('resize', lift); vv.addEventListener('scroll', lift);
+}
+
 // ---------- Synchronisation avec le serveur ----------
 let timer = null, busy = false;
 function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms); }
@@ -966,6 +1071,7 @@ window.addEventListener('resize', () => { fitKey = ''; drawMap(); });
 async function boot() {
   S.token = getToken();
   startGps();
+  loadPlaces();
   render();
   try {
     const me = await rpc('whoami');

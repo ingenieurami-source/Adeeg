@@ -80,6 +80,15 @@ create index rides_offered_idx on app.rides(offered_to) where status = 'offered'
 create table app.meta (id int primary key, last_run timestamptz not null);
 insert into app.meta values (1, now() - interval '1 day');
 
+-- Quartiers et lieux ajoutés depuis l'espace administrateur (les autres sont dans lieux.js)
+create table app.places (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 50),
+  lat float8 not null,
+  lng float8 not null,
+  created_at timestamptz not null default now()
+);
+alter table app.places enable row level security;
 alter table app.accounts enable row level security;
 alter table app.drivers enable row level security;
 alter table app.rides enable row level security;
@@ -606,7 +615,44 @@ begin
   return public.admin_state(p_token);
 end $$;
 
+create or replace function public.list_places(p_token text default null)
+returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'lat', p.lat, 'lng', p.lng) order by p.name), '[]'::jsonb)
+  from app.places p
+$$;
+
+create or replace function public.admin_add_place(p_token text, p_name text, p_lat float8, p_lng float8)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts; v_name text;
+begin
+  a := app.auth(p_token);
+  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
+  v_name := trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  if char_length(v_name) < 2 or char_length(v_name) > 50 then raise exception 'BAD_PLACE'; end if;
+  if p_lat is null or p_lng is null or not app.in_dj(p_lat, p_lng) then raise exception 'OUT_OF_AREA'; end if;
+  if (select count(*) from app.places) >= 500 then raise exception 'RATE_LIMIT'; end if;
+  if exists (select 1 from app.places where lower(name) = lower(v_name)) then raise exception 'PLACE_EXISTS'; end if;
+  insert into app.places(name, lat, lng) values (v_name, round(p_lat::numeric, 5), round(p_lng::numeric, 5));
+  return public.list_places();
+end $$;
+
+create or replace function public.admin_delete_place(p_token text, p_place uuid)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts;
+begin
+  a := app.auth(p_token);
+  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
+  delete from app.places where id = p_place;
+  return public.list_places();
+end $$;
+
 -- Seules ces fonctions sont accessibles depuis l'application
+revoke all on function public.list_places(text) from public;
+revoke all on function public.admin_add_place(text, text, float8, float8) from public;
+revoke all on function public.admin_delete_place(text, uuid) from public;
+grant execute on function public.list_places(text) to anon, authenticated;
+grant execute on function public.admin_add_place(text, text, float8, float8) to anon, authenticated;
+grant execute on function public.admin_delete_place(text, uuid) to anon, authenticated;
 revoke all on function public.whoami(text) from public;
 revoke all on function public.register(text, text, text, text, text, text, text, text) from public;
 revoke all on function public.passenger_state(text, uuid, float8, float8) from public;
