@@ -230,6 +230,7 @@ async function load() {
   } catch (e) { $('main').innerHTML = `<p class="err">Impossible de joindre Adeeg (${esc(e.code)}). Vérifiez la connexion puis appuyez sur Actualiser.</p>`; }
 }
 // ---------- Quartiers et lieux ----------
+const PLACE_DELETE = false; // passer à true quand la fonction admin_delete_place sera créée dans Supabase
 let placesBusy = false, pmap = null, pin = null, dots = null, extra = [], delId = null;
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 async function openPlaces() {
@@ -252,7 +253,7 @@ function drawPlaces() {
   dots.clearLayers();
   const dot = (p, color) => L.circleMarker([p.lat, p.lng], { radius: 7, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, bubblingMouseEvents: false }).bindPopup(esc(p.fr || p.name)).addTo(dots);
   window.LIEUX.forEach(p => dot(p, '#1f6fb2')); extra.forEach(p => dot(p, '#12a02b'));
-  $('plist').innerHTML = extra.length ? `<h3 style="margin:16px 0 4px;font-size:16px">Lieux que vous avez ajoutés (${extra.length})</h3>` + extra.map(p => `<div class="pl"><b>${esc(p.name)}</b><span>${delId === p.id
+  $('plist').innerHTML = extra.length ? `<h3 style="margin:16px 0 4px;font-size:16px">Lieux que vous avez ajoutés (${extra.length})</h3>` + extra.map(p => `<div class="pl"><b>${esc(p.name)}</b><span>${!PLACE_DELETE ? '' : delId === p.id
     ? `<button class="btn" data-a="place-no">Non</button> <button class="btn red" data-a="place-del" data-id="${esc(p.id)}">Oui, supprimer</button>` : `<button class="btn" data-a="place-ask" data-id="${esc(p.id)}">Supprimer</button>`}</span></div>`).join('') : '';
 }
 async function addPlace() {
