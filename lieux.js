@@ -104,3 +104,19 @@ window.LIEUX = [
   { id: 'nagadv', fr: 'Nagad', lat: 11.5159, lng: 43.1337 },
   { id: 'damerjog', fr: 'Damerjog', lat: 11.4872, lng: 43.1876, alt: 'damerdjog' }
 ];
+
+// Liste réelle = lieux ci-dessus + changements de l'administrateur (app.places).
+// base = id d'un lieu ci-dessus qui a été renommé, déplacé ou retiré (hidden).
+window.fusionLieux = function (list) {
+  list = list || [];
+  const by = {};
+  list.forEach(x => { if (x.base) by[x.base] = x; });
+  const out = [];
+  window.LIEUX.forEach(p => {
+    const o = by[p.id];
+    if (!o) out.push(p);
+    else if (!o.hidden) out.push(o.name === p.fr ? Object.assign({}, p, { lat: o.lat, lng: o.lng }) : { id: p.id, fr: o.name, lat: o.lat, lng: o.lng, top: p.top });
+  });
+  list.forEach(x => { if (!x.base && !x.hidden) out.push({ id: x.id, fr: x.name, lat: x.lat, lng: x.lng }); });
+  return out;
+};

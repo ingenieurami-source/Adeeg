@@ -87,8 +87,11 @@ create table app.places (
   lat float8 not null,
   lng float8 not null,
   created_at timestamptz not null default now(),
-  removed_at timestamptz  -- lieu supprimé par l'administrateur : retiré de la recherche, gardé en réserve
+  removed_at timestamptz, -- lieu supprimé par l'administrateur : retiré de la recherche, gardé en réserve
+  base text check (base ~ '^[a-z0-9]{1,30}$'), -- id du lieu de lieux.js que cette ligne remplace (renommé, déplacé ou retiré)
+  hidden boolean not null default false        -- lieu de lieux.js retiré de la recherche
 );
+create unique index places_base_actif on app.places(base) where removed_at is null and base is not null;
 alter table app.places enable row level security;
 alter table app.accounts enable row level security;
 alter table app.drivers enable row level security;
@@ -618,7 +621,7 @@ end $$;
 
 create or replace function public.list_places(p_token text default null)
 returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'lat', p.lat, 'lng', p.lng) order by p.name), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'lat', p.lat, 'lng', p.lng, 'base', p.base, 'hidden', p.hidden) order by p.name), '[]'::jsonb)
   from app.places p where p.removed_at is null
 $$;
 
@@ -632,8 +635,35 @@ begin
   if char_length(v_name) < 2 or char_length(v_name) > 50 then raise exception 'BAD_PLACE'; end if;
   if p_lat is null or p_lng is null or not app.in_dj(p_lat, p_lng) then raise exception 'OUT_OF_AREA'; end if;
   if (select count(*) from app.places) >= 500 then raise exception 'RATE_LIMIT'; end if;
-  if exists (select 1 from app.places where removed_at is null and lower(name) = lower(v_name)) then raise exception 'PLACE_EXISTS'; end if;
+  if exists (select 1 from app.places where removed_at is null and not hidden and lower(name) = lower(v_name)) then raise exception 'PLACE_EXISTS'; end if;
   insert into app.places(name, lat, lng) values (v_name, round(p_lat::numeric, 5), round(p_lng::numeric, 5));
+  return public.list_places();
+end $$;
+
+-- Renommer, déplacer ou retirer un lieu : p_place = lieu ajouté, p_base = lieu de lieux.js
+create or replace function public.admin_save_place(p_token text, p_place uuid, p_base text, p_name text, p_lat float8, p_lng float8, p_hidden boolean default false)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts; v_name text; v_lat float8; v_lng float8;
+begin
+  a := app.auth(p_token);
+  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
+  v_name := trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  if char_length(v_name) < 2 or char_length(v_name) > 50 then raise exception 'BAD_PLACE'; end if;
+  if (p_place is null) = (p_base is null) or p_base !~ '^[a-z0-9]{1,30}$' then raise exception 'BAD_INPUT'; end if;
+  if p_lat is null or p_lng is null or not app.in_dj(p_lat, p_lng) then raise exception 'OUT_OF_AREA'; end if;
+  if exists (select 1 from app.places where removed_at is null and not hidden and lower(name) = lower(v_name)
+             and id is distinct from p_place and (base is null or base is distinct from p_base)) then raise exception 'PLACE_EXISTS'; end if;
+  v_lat := round(p_lat::numeric, 5); v_lng := round(p_lng::numeric, 5);
+  if p_place is not null then
+    update app.places set name = v_name, lat = v_lat, lng = v_lng where id = p_place and base is null and removed_at is null;
+    if not found then raise exception 'BAD_INPUT'; end if;
+  else
+    update app.places set name = v_name, lat = v_lat, lng = v_lng, hidden = coalesce(p_hidden, false) where base = p_base and removed_at is null;
+    if not found then
+      if (select count(*) from app.places) >= 500 then raise exception 'RATE_LIMIT'; end if;
+      insert into app.places(name, lat, lng, base, hidden) values (v_name, v_lat, v_lng, p_base, coalesce(p_hidden, false));
+    end if;
+  end if;
   return public.list_places();
 end $$;
 
@@ -650,9 +680,11 @@ end $$;
 -- Seules ces fonctions sont accessibles depuis l'application
 revoke all on function public.list_places(text) from public;
 revoke all on function public.admin_add_place(text, text, float8, float8) from public;
+revoke all on function public.admin_save_place(text, uuid, text, text, float8, float8, boolean) from public;
 revoke all on function public.admin_delete_place(text, uuid) from public;
 grant execute on function public.list_places(text) to anon, authenticated;
 grant execute on function public.admin_add_place(text, text, float8, float8) to anon, authenticated;
+grant execute on function public.admin_save_place(text, uuid, text, text, float8, float8, boolean) to anon, authenticated;
 grant execute on function public.admin_delete_place(text, uuid) to anon, authenticated;
 revoke all on function public.whoami(text) from public;
 revoke all on function public.register(text, text, text, text, text, text, text, text) from public;

@@ -188,7 +188,7 @@ label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/leaflet.js"></script>
-<script src="lieux.js?v=2"></script>
+<script src="lieux.js?v=3"></script>
 <script>
 {
 // ---------- Réglages ----------
@@ -629,7 +629,7 @@ function findPlaces(text) {
     close: hits.filter(h => h.d <= (q.length > 6 ? 3 : 2)).sort((a, b) => a.d - b.d).slice(0, 5).map(h => h.p) };
 }
 async function loadPlaces() {
-  const add = list => { (list || []).forEach(x => { if (!PLACES.some(p => p.id === x.id)) PLACES.push({ id: x.id, fr: x.name, lat: x.lat, lng: x.lng }); }); const c = $('chips'); if (c) c.innerHTML = chipsHtml(); };
+  const add = list => { PLACES.splice(0, PLACES.length, ...window.fusionLieux(list)); const c = $('chips'); if (c) c.innerHTML = chipsHtml(); };
   try { const list = await rpc('list_places'); store.set('adeeg.places', JSON.stringify(list)); add(list); }
   catch (e) { try { add(JSON.parse(store.get('adeeg.places') || '[]')); } catch (e2) {} }
 }

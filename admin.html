@@ -88,25 +88,37 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .addp input{flex:1 1 200px;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px}
 .addp .btn{min-height:46px}
 .pl{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pl small{color:var(--ok);font-weight:600}
+#places h3{margin:16px 0 4px;font-size:17px}
+.pbtn{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.pbtn .btn,.pl .btn{min-height:44px}
+#pform{scroll-margin:110px 0 12px}
+#pform:not(:empty){border:2px solid var(--pri);border-radius:14px;padding:0 14px 14px;margin:12px 0}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:50%;background:#1f6fb2;vertical-align:-1px}
+.leg i.g{background:#12a02b}
+.plab{font:700 12px/16px Inter,system-ui,sans-serif;color:#0d2b45;white-space:nowrap;text-align:center;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff}
 .pin{width:22px;height:22px;border-radius:50%;background:var(--acc);border:4px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14212b;color:#fff;padding:12px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14212b;color:#fff;padding:12px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
 .toast.show{opacity:1}
 </style>
 <main id="main"><p class="empty">Chargement…</p></main>
 <section id="places" hidden>
   <h2>Quartiers et lieux</h2>
   <div class="card">
-    <p>Un quartier manque dans la recherche ? Touchez son emplacement sur la carte, écrivez son nom, puis appuyez sur Ajouter. Les points bleus sont les lieux déjà connus : touchez-en un pour lire son nom.</p>
+    <p><b>Modifier :</b> touchez un point. <b>Ajouter :</b> touchez un endroit vide de la carte.</p>
+    <p class="leg"><i></i> lieux de départ &nbsp; <i class="g"></i> ajoutés ou modifiés par vous</p>
     <div id="pmap"></div>
-    <div class="addp"><input id="pname" maxlength="50" placeholder="Nom du quartier" aria-label="Nom du quartier"><button class="btn pri" id="padd" type="button">Ajouter</button></div>
-    <div class="err" id="perr"></div>
+    <p id="pnote" hidden>Zoomez avec + pour afficher tous les noms.</p>
+    <div id="pform"></div>
+    <div class="err" id="perr" role="alert"></div>
+    <div class="addp"><input id="pfind" type="search" placeholder="Chercher un lieu dans la liste" aria-label="Chercher un lieu dans la liste"></div>
     <div id="plist"></div>
   </div>
 </section>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/leaflet.js"></script>
-<script src="lieux.js?v=2"></script>
+<script src="lieux.js?v=3"></script>
 <script>
 {
 const CFG = { url: 'https://nmqruewpjowcllhyvtai.supabase.co', key: 'sb_publishable_FK7p0nZcuD0poYUSVqm_pA_M6fFVA_-' };
@@ -230,8 +242,14 @@ async function load() {
   } catch (e) { $('main').innerHTML = `<p class="err">Impossible de joindre Adeeg (${esc(e.code)}). Vérifiez la connexion puis appuyez sur Actualiser.</p>`; }
 }
 // ---------- Quartiers et lieux ----------
-let placesBusy = false, pmap = null, pin = null, dots = null, extra = [], delId = null;
+let placesBusy = false, pmap = null, pin = null, dots = null, labels = null, extra = [], sel = null, allRows = false;
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+// Tous les lieux : row = ligne de la base (ajout ou modification), base = lieu de départ (lieux.js)
+function placeRows() {
+  const by = {}; extra.forEach(x => { if (x.base) by[x.base] = x; });
+  return window.LIEUX.map(p => { const o = by[p.id]; return { key: p.id, base: p.id, row: o ? o.id : null, name: o ? o.name : p.fr, lat: o ? o.lat : p.lat, lng: o ? o.lng : p.lng, hidden: !!(o && o.hidden), top: !!p.top, tag: o ? (o.hidden ? 'supprimé' : 'modifié') : '' }; })
+    .concat(extra.filter(x => !x.base).map(x => ({ key: x.id, base: null, row: x.id, name: x.name, lat: x.lat, lng: x.lng, hidden: false, top: true, tag: 'ajouté' })));
+}
 async function openPlaces() {
   if (pmap || placesBusy) return;
   placesBusy = true;
@@ -240,37 +258,113 @@ async function openPlaces() {
   pmap = L.map('pmap', { attributionControl: false }).setView([11.575, 43.125], 12);
   L.control.attribution({ prefix: false }).addTo(pmap);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(pmap);
-  dots = L.layerGroup().addTo(pmap);
-  pmap.on('click', e => {
-    if (pin) pin.remove();
-    pin = L.marker(e.latlng, { icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(pmap);
-    $('perr').textContent = '';
-  });
+  dots = L.layerGroup().addTo(pmap); labels = L.layerGroup().addTo(pmap);
+  pmap.on('click', onMapTap);
+  pmap.on('moveend zoomend', drawLabels);
   drawPlaces();
+}
+function onMapTap(e) {
+  $('perr').textContent = '';
+  const ll = { lat: e.latlng.lat, lng: e.latlng.lng };
+  if (sel && sel.moving) { Object.assign(sel, ll, { moving: false, moved: true }); centerSel(); return; }
+  // Le doigt est large : on prend le point le plus proche dans un rayon de 24 px
+  let best = null, bd = 24;
+  placeRows().forEach(p => { if (p.hidden) return; const d = pmap.latLngToContainerPoint([p.lat, p.lng]).distanceTo(e.containerPoint); if (d <= bd) { bd = d; best = p; } });
+  if (best) { selectPlace(best); return; }
+  sel = { isNew: true, name: sel && sel.isNew ? sel.name : '', ...ll };
+  centerSel();
+}
+function centerSel() { pmap.setView([sel.lat, sel.lng], pmap.getZoom(), { animate: false }); showSel(); } // le point rouge reste visible au-dessus de la fiche
+function selectPlace(p) {
+  sel = { key: p.key, base: p.base, row: p.row, old: p.name, name: p.name, lat: p.lat, lng: p.lng };
+  $('perr').textContent = '';
+  pmap.setView([p.lat, p.lng], Math.max(pmap.getZoom(), 15), { animate: false });
+  showSel();
+}
+function closeSel() { sel = null; $('perr').textContent = ''; showSel(); }
+function showSel() {
+  if (pin) { pin.remove(); pin = null; }
+  if (sel) pin = L.marker([sel.lat, sel.lng], { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(pmap);
+  const f = $('pform');
+  if (!sel) f.innerHTML = '';
+  else {
+    const input = `<div class="addp"><input id="pname" maxlength="50" placeholder="Nom du quartier" aria-label="Nom du quartier" value="${esc(sel.name)}"><button class="btn pri" id="padd" data-a="place-save" type="button">${sel.isNew ? 'Ajouter' : 'Enregistrer'}</button></div>`;
+    f.innerHTML = sel.isNew
+      ? `<h3>Nouveau quartier</h3><p>Le prix des courses est calculé depuis le point rouge : zoomez et touchez l’endroit exact.</p>${input}<div class="pbtn"><button class="btn" data-a="place-close" type="button">Annuler</button></div>`
+      : `<h3>${esc(sel.old)}</h3><p>${sel.moving ? '<b>Touchez le nouvel emplacement sur la carte.</b>' : sel.moved ? '<b>Nouvel emplacement choisi. Appuyez sur Enregistrer.</b>' : 'Changez le nom, ou appuyez sur Déplacer.'}</p>${input}
+        <div class="pbtn">${sel.ask
+          ? `<b>Supprimer ce lieu ?</b><button class="btn" data-a="place-no" type="button">Non</button><button class="btn red" data-a="place-del" type="button">Oui, supprimer</button>`
+          : `<button class="btn" data-a="place-move" type="button">Déplacer</button><button class="btn" data-a="place-ask" type="button">Supprimer</button>${sel.base && sel.row ? '<button class="btn" data-a="place-reset" type="button">Remettre comme au départ</button>' : ''}<button class="btn" data-a="place-close" type="button">Fermer</button>`}</div>`;
+    const el = sel.moving ? $('pmap') : f;
+    el.scrollIntoView({ block: sel.moving ? 'center' : 'nearest' });
+  }
+  drawLabels();
 }
 function drawPlaces() {
   dots.clearLayers();
-  const dot = (p, color) => L.circleMarker([p.lat, p.lng], { radius: 7, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, bubblingMouseEvents: false }).bindPopup(esc(p.fr || p.name)).addTo(dots);
-  window.LIEUX.forEach(p => dot(p, '#1f6fb2')); extra.forEach(p => dot(p, '#12a02b'));
-  $('plist').innerHTML = extra.length ? `<h3 style="margin:16px 0 4px;font-size:16px">Lieux que vous avez ajoutés (${extra.length})</h3>` + extra.map(p => `<div class="pl"><b>${esc(p.name)}</b><span>${delId === p.id
-    ? `<button class="btn" data-a="place-no">Non</button> <button class="btn red" data-a="place-del" data-id="${esc(p.id)}">Oui, supprimer</button>` : `<button class="btn" data-a="place-ask" data-id="${esc(p.id)}">Supprimer</button>`}</span></div>`).join('') : '';
+  placeRows().forEach(p => { if (!p.hidden) L.circleMarker([p.lat, p.lng], { interactive: false, radius: 7, color: '#fff', weight: 2, fillColor: p.tag ? '#12a02b' : '#1f6fb2', fillOpacity: 1 }).addTo(dots); });
+  drawLabels(); drawList();
 }
-async function addPlace() {
-  const name = $('pname').value.trim(), err = $('perr'); err.textContent = '';
-  if (!pin) { err.textContent = 'Touchez d’abord l’emplacement du quartier sur la carte.'; return; }
-  if (name.length < 2) { err.textContent = ERR.BAD_PLACE; return; }
-  if (window.LIEUX.some(p => plain(p.fr) === plain(name))) { err.textContent = ERR.PLACE_EXISTS; return; }
-  const ll = pin.getLatLng(); $('padd').disabled = true;
-  try { extra = await rpc('admin_add_place', { p_name: name, p_lat: ll.lat, p_lng: ll.lng }); $('pname').value = ''; pin.remove(); pin = null; drawPlaces(); toast('Quartier ajouté'); }
-  catch (e) { err.textContent = ERR[e.code] || 'Un problème est survenu.'; }
-  $('padd').disabled = false;
+// Noms sur la carte : on en affiche le plus possible sans qu'ils se chevauchent ; tous apparaissent en zoomant
+const ruler = document.createElement('canvas').getContext('2d');
+function drawLabels() {
+  if (!pmap) return;
+  labels.clearLayers();
+  ruler.font = '700 12px Inter, system-ui, sans-serif';
+  const size = pmap.getSize(), used = [], seen = [];
+  placeRows().forEach(p => { if (p.hidden) return; const c = pmap.latLngToContainerPoint([p.lat, p.lng]); if (c.x > 0 && c.y > 0 && c.x < size.x && c.y < size.y) { seen.push({ p, c }); used.push([c.x - 6, c.y - 6, c.x + 6, c.y + 6]); } });
+  const on = x => !!(sel && sel.key === x.p.key);
+  seen.sort((a, b) => on(b) - on(a) || b.p.top - a.p.top);
+  let missing = 0;
+  seen.forEach(x => {
+    const w = ruler.measureText(x.p.name).width + 4, { x: cx, y: cy } = x.c;
+    const g = on(x) ? 14 : 10;
+    const spots = [['right', cx + g, cy - 8], ['left', cx - g - w, cy - 8], ['top', cx - w / 2, cy - g - 15], ['bottom', cx - w / 2, cy + g - 1]];
+    const free = spots.find(([, l, t]) => l >= 0 && l + w <= size.x && t >= 0 && t + 16 <= size.y && !used.some(u => l < u[2] && l + w > u[0] && t < u[3] && t + 16 > u[1])) || (on(x) ? spots[2] : null);
+    if (!free) { missing++; return; }
+    used.push([free[1], free[2], free[1] + w, free[2] + 16]);
+    L.marker([x.p.lat, x.p.lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'plab', html: esc(x.p.name), iconSize: [w, 16], iconAnchor: [cx - free[1], cy - free[2]] }) }).addTo(labels);
+  });
+  $('pnote').hidden = !missing;
 }
-$('padd').addEventListener('click', addPlace);
-$('pname').addEventListener('keydown', e => { if (e.key === 'Enter') addPlace(); });
-async function delPlace(id) {
-  try { extra = await rpc('admin_delete_place', { p_place: id }); delId = null; drawPlaces(); toast('Lieu supprimé'); }
-  catch (e) { toast(ERR[e.code] || 'Un problème est survenu.'); }
+function drawList() {
+  const q = plain($('pfind').value), rows = placeRows().sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
+  const list = q ? rows.filter(p => plain(p.name).includes(q)) : allRows ? rows : rows.filter(p => p.tag);
+  $('plist').innerHTML = (q || allRows || !list.length ? '' : `<h3>Vos ajouts et modifications (${list.length})</h3>`)
+    + list.map(p => `<div class="pl"><span><b>${esc(p.name)}</b>${p.tag ? ` <small>${p.tag}</small>` : ''}</span><button class="btn" data-a="${p.hidden ? 'place-back' : 'place-edit'}" data-id="${esc(p.key)}" type="button">${p.hidden ? 'Remettre' : 'Modifier'}</button></div>`).join('')
+    + (q ? (list.length ? '' : '<p>Aucun lieu avec ce nom. Touchez son emplacement sur la carte pour l’ajouter.</p>') : `<p><button class="btn" data-a="place-all" type="button">${allRows ? 'Masquer la liste' : `Voir tous les lieux (${rows.length})`}</button></p>`);
 }
+async function placeCall(fn, args, okMsg) {
+  document.querySelectorAll('#pform .btn').forEach(b => { b.disabled = true; });
+  try { extra = await rpc(fn, args); sel = null; $('perr').textContent = ''; showSel(); drawPlaces(); toast(okMsg); }
+  catch (e) { document.querySelectorAll('#pform .btn').forEach(b => { b.disabled = false; }); $('perr').textContent = ERR[e.code] || 'Un problème est survenu.'; }
+}
+function savePlace() {
+  const name = $('pname').value.trim().replace(/\s+/g, ' ');
+  if (name.length < 2) { $('perr').textContent = ERR.BAD_PLACE; return; }
+  if (placeRows().some(p => !p.hidden && p.key !== sel.key && plain(p.name) === plain(name))) { $('perr').textContent = ERR.PLACE_EXISTS; return; }
+  if (sel.isNew) placeCall('admin_add_place', { p_name: name, p_lat: sel.lat, p_lng: sel.lng }, 'Quartier ajouté');
+  else placeCall('admin_save_place', { p_place: sel.base ? null : sel.row, p_base: sel.base, p_name: name, p_lat: sel.lat, p_lng: sel.lng, p_hidden: false }, 'Lieu modifié');
+}
+function placeAction(a, key) {
+  const p = key ? placeRows().find(x => x.key === key) : null;
+  if (a === 'place-save') savePlace();
+  else if (a === 'place-close') closeSel();
+  else if (a === 'place-move') { sel.moving = true; showSel(); }
+  else if (a === 'place-ask') { sel.ask = true; showSel(); }
+  else if (a === 'place-no') { sel.ask = false; showSel(); }
+  else if (a === 'place-edit' && p) selectPlace(p);
+  else if (a === 'place-all') { allRows = !allRows; drawList(); }
+  else if (a === 'place-reset') placeCall('admin_delete_place', { p_place: sel.row }, 'Lieu remis comme au départ');
+  else if (a === 'place-back' && p) placeCall('admin_save_place', { p_place: null, p_base: p.base, p_name: p.name, p_lat: p.lat, p_lng: p.lng, p_hidden: false }, 'Lieu remis');
+  else if (a === 'place-del') {
+    if (sel.base) placeCall('admin_save_place', { p_place: null, p_base: sel.base, p_name: sel.old, p_lat: sel.lat, p_lng: sel.lng, p_hidden: true }, 'Lieu supprimé');
+    else placeCall('admin_delete_place', { p_place: sel.row }, 'Lieu supprimé');
+  }
+}
+$('pfind').addEventListener('input', drawList);
+$('pform').addEventListener('input', e => { if (e.target.id === 'pname' && sel) sel.name = e.target.value; });
+$('pform').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pname') savePlace(); });
 async function run(fn, args, okMsg) {
   try { const st = await rpc(fn, args); confirm = null; if (st && st.is_admin) { D = st; render(); } if (okMsg) toast(okMsg); }
   catch (e) { toast(ERR[e.code] || 'Un problème est survenu.'); }
@@ -281,6 +375,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (!b) return;
   const id = b.dataset.id;
+  if (b.dataset.a.startsWith('place-')) { placeAction(b.dataset.a, id); return; }
   switch (b.dataset.a) {
     case 'no': confirm = null; render(); break;
     case 'status': run('admin_set_driver', { p_driver: id, p_status: b.dataset.s }, b.dataset.s === 'approved' ? 'Chauffeur validé' : 'Chauffeur suspendu'); break;
@@ -288,9 +383,6 @@ document.addEventListener('click', e => {
     case 'ask-pay': { const v = parseInt(($('amt-' + id) || {}).value, 10); if (!(v > 0)) { toast('Indiquez un montant.'); break; } confirm = { id, kind: 'pay', amount: v }; render(); break; }
     case 'pay': run('admin_payment', { p_driver: id, p_amount: confirm.amount }, 'Versement enregistré'); break;
     case 'ask-cancel': confirm = { id, kind: 'cancel' }; render(); break;
-    case 'place-ask': delId = id; drawPlaces(); break;
-    case 'place-no': delId = null; drawPlaces(); break;
-    case 'place-del': delPlace(id); break;
     case 'cancel': run('admin_cancel_ride', { p_ride: id }, 'Course annulée'); break;
   }
 });
