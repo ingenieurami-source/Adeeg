@@ -86,7 +86,8 @@ create table app.places (
   name text not null check (char_length(name) between 2 and 50),
   lat float8 not null,
   lng float8 not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  removed_at timestamptz  -- lieu supprimé par l'administrateur : retiré de la recherche, gardé en réserve
 );
 alter table app.places enable row level security;
 alter table app.accounts enable row level security;
@@ -618,7 +619,7 @@ end $$;
 create or replace function public.list_places(p_token text default null)
 returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'lat', p.lat, 'lng', p.lng) order by p.name), '[]'::jsonb)
-  from app.places p
+  from app.places p where p.removed_at is null
 $$;
 
 create or replace function public.admin_add_place(p_token text, p_name text, p_lat float8, p_lng float8)
@@ -631,7 +632,7 @@ begin
   if char_length(v_name) < 2 or char_length(v_name) > 50 then raise exception 'BAD_PLACE'; end if;
   if p_lat is null or p_lng is null or not app.in_dj(p_lat, p_lng) then raise exception 'OUT_OF_AREA'; end if;
   if (select count(*) from app.places) >= 500 then raise exception 'RATE_LIMIT'; end if;
-  if exists (select 1 from app.places where lower(name) = lower(v_name)) then raise exception 'PLACE_EXISTS'; end if;
+  if exists (select 1 from app.places where removed_at is null and lower(name) = lower(v_name)) then raise exception 'PLACE_EXISTS'; end if;
   insert into app.places(name, lat, lng) values (v_name, round(p_lat::numeric, 5), round(p_lng::numeric, 5));
   return public.list_places();
 end $$;
@@ -642,7 +643,7 @@ declare a app.accounts;
 begin
   a := app.auth(p_token);
   if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
-  delete from app.places where id = p_place;
+  update app.places set removed_at = now() where id = p_place and removed_at is null;
   return public.list_places();
 end $$;
 
