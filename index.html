@@ -1076,6 +1076,7 @@ async function boot() {
   try {
     const me = await rpc('whoami');
     if (me) { S.me = me; setMode(me.role === 'driver' ? 'driver' : 'passenger'); $('top').hidden = false; render(true); tick(); }
+    else if (/^\?chauffeur\b/.test(location.search)) regForm('driver'); // lien du code QR de la fiche chauffeur
     else welcome();
   } catch (e) {
     showScreen(`<div class="hero"><span class="tag">${esc(t('pilot'))}</span><h1>adeeg</h1><p>${esc(t('loadFail'))}</p></div><button class="cta" data-act="reload">${esc(t('retry'))}</button>`, 'fail');

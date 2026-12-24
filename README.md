@@ -37,6 +37,13 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
   Le ménage (offres expirées, chauffeurs disparus) se fait à chaque interrogation.
 - La clé `sb_publishable_…` présente dans le code est publique par nature ; aucune clé secrète n'est dans ce dépôt.
 
+## Liens des codes QR imprimés
+
+- Passagers (affichette dans les taxis) : `https://ingenieurami-source.github.io/Adeeg/`
+- Chauffeurs (fiche d'inscription) : `https://ingenieurami-source.github.io/Adeeg/?chauffeur`
+
+Ces adresses doivent continuer de marcher tant que des fiches imprimées circulent.
+
 ## Accès administrateur
 
 `admin.html` s'ouvre avec le numéro et le mot de passe de l'administrateur. Le mot de passe se choisit et se change dans la page, section « Mon accès ». La base n'en garde que l'empreinte bcrypt (`app.admin_logins`). Après 5 essais ratés : pause de 15 minutes. Sans « Rester connecté », la connexion s'arrête à la fermeture de l'onglet, et au plus tard après 12 heures.
