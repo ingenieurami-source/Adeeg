@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Adeeg · essai d’appel WhatsApp</title><link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>:root{color-scheme:light dark}body{font:17px/1.5 Inter,system-ui,sans-serif;margin:0;padding:24px 20px;max-width:460px;margin-inline:auto;background:light-dark(#fff,#15191c);color:light-dark(#14212b,#eef2f5)}
+h1{font-size:24px;line-height:1.2}label{display:block;font-weight:600;margin:20px 0 6px}input{width:100%;box-sizing:border-box;min-height:52px;border:1px solid #8a99a8;border-radius:14px;padding:0 14px;font-size:18px;background:transparent;color:inherit}
+button{width:100%;min-height:54px;margin-top:14px;border:0;border-radius:14px;background:#0b7a3b;color:#fff;font:600 17px Inter,system-ui,sans-serif}#e{color:light-dark(#b3141a,#ff8a8a);min-height:24px}</style></head>
+<body><h1>Essai : appel WhatsApp direct</h1>
+<p>Écrivez le numéro de votre deuxième téléphone, puis appuyez sur le bouton. Le numéro n’est enregistré nulle part.</p>
+<label for="n">Numéro (+253)</label><input id="n" type="tel" inputmode="numeric" placeholder="77 12 34 56" maxlength="14"><div id="e" role="alert"></div>
+<button id="b" type="button">Lancer l’appel WhatsApp</button>
+<p><b>Si l’appel démarre tout seul :</b> dites-le à Claude, et tous les boutons d’Adeeg feront pareil.<br><b>Si un message d’erreur s’affiche,</b> ou si seule la conversation s’ouvre : WhatsApp ne le permet pas pour ce numéro.</p>
+<script>
+document.getElementById('b').addEventListener('click', () => {
+  let n = document.getElementById('n').value.replace(/\D/g, ''); if (n.length === 11 && n.startsWith('253')) n = n.slice(3);
+  const ok = /^7\d{7}$/.test(n); document.getElementById('e').textContent = ok ? '' : 'Écrivez un numéro mobile à 8 chiffres, par exemple 77 12 34 56.';
+  if (ok) location.href = 'https://wa.me/call/253' + n;
+});
+</script></body></html>

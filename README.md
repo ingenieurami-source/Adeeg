@@ -44,6 +44,10 @@ Quand une course est proposée, la base appelle la fonction Supabase `sonner` (`
 
 Le son d'une notification est court. En ligne, la page joue donc en continu un son inaudible, pour ne pas être mise en pause écran éteint ; à chaque course, `sw.js` lui demande de jouer la vraie sonnerie en boucle (`startRing`). Si la page est fermée, la notification sonne et se répète toutes les 4 secondes. Tant que la page est active, le chauffeur reste en ligne, 3 heures au plus sans nouvelle position.
 
+## Appels par WhatsApp
+
+Le bouton principal ouvre la conversation WhatsApp de l'autre personne (`wa.me/<numéro>`), l'appel normal reste en secours. Meta ne documente l'appel direct (`wa.me/call/<numéro>`) que pour les numéros professionnels équipés de l'API d'appel. `essai-appel.html` permet de l'essayer sur un numéro ordinaire ; si cela marche, passer `WA_DIRECT` à `true` dans `index.html`.
+
 ## Liens des codes QR imprimés
 
 - Passagers (affichette dans les taxis) : `https://ingenieurami-source.github.io/Adeeg/`
