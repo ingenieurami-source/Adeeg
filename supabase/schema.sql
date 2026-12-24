@@ -31,7 +31,8 @@ create table app.drivers (
   online boolean not null default false,
   lat double precision,
   lng double precision,
-  pos_at timestamptz,
+  pos_at timestamptz,                     -- dernière position reçue
+  seen_at timestamptz,                    -- dernier signe de vie de l'application (même sans position)
   rating_sum int not null default 0,
   rating_count int not null default 0,
   free_until date,                        -- dernier jour gratuit (fixé à la première validation)
@@ -257,7 +258,8 @@ returns interval language sql stable security definer set search_path = app, pg_
 $$;
 create or replace function app.reachable(d app.drivers)
 returns boolean language sql stable security definer set search_path = app, pg_temp as $$
-  select d.status = 'approved' and d.online and coalesce(d.pos_at > now() - app.away_time(d.account_id), false)
+  select d.status = 'approved' and d.online and d.pos_at is not null
+    and greatest(d.pos_at, d.seen_at) > now() - app.away_time(d.account_id)
 $$;
 
 -- Fait sonner le téléphone du chauffeur. Un problème d'envoi ne doit jamais bloquer une course.
@@ -267,7 +269,7 @@ begin
   if not exists (select 1 from app.push_subs where account_id = p_account and active) then return; end if;
   insert into app.push_queue(account_id, kind) values (p_account, p_kind);
   if exists (select 1 from pg_extension where extname = 'pg_net') then
-    execute 'select net.http_post(url := $1, body := ''{}''::jsonb, timeout_milliseconds := 8000)'
+    execute 'select net.http_post(url := $1, body := ''{}''::jsonb, timeout_milliseconds := 20000)'
       using 'https://nmqruewpjowcllhyvtai.supabase.co/functions/v1/sonner';
   end if;
 exception when others then
@@ -328,7 +330,7 @@ begin
   perform pg_advisory_xact_lock(4242);
   update app.meta set last_run = now() where id = 1;
   for r in update app.drivers set online = false
-    where online and (pos_at is null or pos_at < now() - greatest(app.away_time(account_id), interval '2 minutes'))
+    where online and (pos_at is null or greatest(pos_at, seen_at) < now() - greatest(app.away_time(account_id), interval '2 minutes'))
     returning account_id loop
     perform app.notify_driver(r.account_id, 'asleep');
   end loop;
@@ -514,13 +516,14 @@ begin
   select * into d from app.drivers where account_id = a.id;
   if not found then raise exception 'NOT_DRIVER'; end if;
   if p_lat is not null and p_lng is not null and app.in_dj(p_lat, p_lng) then
-    update app.drivers set lat = p_lat, lng = p_lng, pos_at = now(),
+    update app.drivers set lat = p_lat, lng = p_lng, pos_at = now(), seen_at = now(),
       online = coalesce(p_online, online) and status = 'approved'
     where account_id = a.id;
   else
-    update app.drivers set
-      online = coalesce(p_online, online) and status = 'approved'
-               and coalesce(pos_at > now() - app.away_time(account_id), false)
+    -- Application active mais sans position (écran éteint) : on garde la dernière connue, 3 heures au plus
+    if d.online and d.pos_at < now() - interval '3 hours' then perform app.notify_driver(a.id, 'asleep'); end if;
+    update app.drivers set seen_at = now(),
+      online = coalesce(p_online, online) and status = 'approved' and coalesce(pos_at > now() - interval '3 hours', false)
     where account_id = a.id;
   end if;
   perform app.housekeep();
@@ -661,8 +664,8 @@ begin
   if not exists (select 1 from app.push_keys) then return jsonb_build_object('key', null, 'jobs', '[]'::jsonb); end if;
   with t as (
     update app.push_queue set sent_at = now()
-    where sent_at is null and created_at > now() - interval '60 seconds' returning id, account_id
-  ) select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'endpoint', s.endpoint)), '[]'::jsonb) into v_jobs
+    where sent_at is null and created_at > now() - interval '60 seconds' returning id, account_id, kind
+  ) select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'kind', t.kind, 'endpoint', s.endpoint)), '[]'::jsonb) into v_jobs
     from t join app.push_subs s on s.account_id = t.account_id and s.active;
   return jsonb_build_object('key', (select jsonb_build_object('public', public_key, 'private', private_jwk) from app.push_keys), 'jobs', v_jobs);
 end $$;

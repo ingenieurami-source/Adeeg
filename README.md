@@ -42,6 +42,8 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 
 Quand une course est proposée, la base appelle la fonction Supabase `sonner` (`supabase/functions/sonner`, sans contrôle de jeton : elle n'accepte aucune donnée). Elle envoie une notification vide au téléphone, et `sw.js` demande le détail à `driver_alert`. La clé d'envoi est créée au premier appel et reste dans `app.push_keys`. Avec la sonnerie activée, un chauffeur reste en ligne 60 minutes sans ouvrir Adeeg (`app.away_time`) ; sans elle, 45 secondes. Sa position n'est pas mise à jour pendant ce temps.
 
+Le son d'une notification est court. En ligne, la page joue donc en continu un son inaudible, pour ne pas être mise en pause écran éteint ; à chaque course, `sw.js` lui demande de jouer la vraie sonnerie en boucle (`startRing`). Si la page est fermée, la notification sonne et se répète toutes les 4 secondes. Tant que la page est active, le chauffeur reste en ligne, 3 heures au plus sans nouvelle position.
+
 ## Liens des codes QR imprimés
 
 - Passagers (affichette dans les taxis) : `https://ingenieurami-source.github.io/Adeeg/`

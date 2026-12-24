@@ -35,8 +35,9 @@ export async function vapid(endpoint: string, key: { public: string; private: Js
   return `vapid t=${head}.${body}.${b64(sig)}, k=${key.public}`;
 }
 
-async function send(job: { id: number; endpoint: string }, key: { public: string; private: JsonWebKey }) {
+async function send(job: { id: number; kind: string; endpoint: string }, key: { public: string; private: JsonWebKey }) {
   let status = 0;
+  if (job.kind === 'test') await new Promise((k) => setTimeout(k, 10000)); // le temps d'éteindre l'écran
   try {
     const r = await fetch(job.endpoint, {
       method: 'POST',
@@ -58,7 +59,7 @@ if (import.meta.main) Deno.serve(async () => {
       await rpc('push_set_key', { p_public: k.public, p_private: k.private });
       t = await rpc('push_take');
     }
-    const done = await Promise.all(t.jobs.map((j: { id: number; endpoint: string }) => send(j, t.key)));
+    const done = await Promise.all(t.jobs.map((j: { id: number; kind: string; endpoint: string }) => send(j, t.key)));
     return Response.json({ envois: done.length });
   } catch (e) {
     console.error(String(e).slice(0, 300));

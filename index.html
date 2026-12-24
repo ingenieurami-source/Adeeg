@@ -272,7 +272,7 @@ const T = {
     isOnline: 'En ligne', isOffline: 'Hors ligne', goOnline: 'Passer en ligne', goOffline: 'Passer hors ligne',
     keepOpen: 'Gardez Adeeg ouvert à l’écran pour recevoir les courses.',
     stayTitle: 'Laissez cette page à l’écran', stay: 'Si vous ouvrez une autre application ou éteignez l’écran, vous passez hors ligne et ne recevez plus de courses.',
-    ringTitle: 'Votre téléphone sonnera à chaque course', ring: 'Vous pouvez éteindre l’écran ou ouvrir une autre application. Ouvrez Adeeg au moins une fois par heure pour rester en ligne.', ringTest: 'Essayer la sonnerie', ringSent: 'Éteignez l’écran maintenant : ça va sonner dans quelques secondes', ringFail: 'La sonnerie n’est pas prête. Passez hors ligne, puis en ligne.',
+    ringTitle: 'Votre téléphone sonnera à chaque course', ring: 'Vous pouvez éteindre l’écran ou ouvrir une autre application. Ouvrez Adeeg au moins une fois par heure pour rester en ligne.', ringTest: 'Essayer la sonnerie', ringSent: 'Maintenant, éteignez l’écran : ça sonnera de nouveau dans 10 secondes', ringVol: 'Montez le volume du téléphone pendant qu’elle sonne.', ringTouch: 'Appuyez sur ce bouton pour que la sonnerie marche écran éteint.', msTitle: 'Adeeg : vous êtes en ligne', msText: 'Votre téléphone sonnera à chaque course', msRing: 'Nouvelle course !', ringFail: 'La sonnerie n’est pas prête. Passez hors ligne, puis en ligne.',
     ringAsk: 'Pour recevoir des courses même écran éteint, autorisez les notifications.', ringOn: 'Activer la sonnerie', ringErr: 'La sonnerie n’a pas pu être activée. Réessayez, ou envoyez une capture de ce message : {e}',
     ringDenied: 'Les notifications sont bloquées. Dans Chrome, touchez le symbole à gauche de l’adresse, puis Autorisations, Notifications, Autoriser.', ringIos: 'Sur iPhone : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite Adeeg depuis cette icône pour que votre téléphone sonne.',
     awayTitle: 'Vous étiez hors ligne pendant {n} min', awayBack: 'Adeeg n’était plus à l’écran. Vous êtes de nouveau en ligne.',
@@ -333,7 +333,7 @@ const T = {
     isOnline: 'Online', isOffline: 'Offline', goOnline: 'Go online', goOffline: 'Go offline',
     keepOpen: 'Keep Adeeg open on screen to receive rides.',
     stayTitle: 'Keep this page on screen', stay: 'If you open another app or turn the screen off, you go offline and stop receiving rides.',
-    ringTitle: 'Your phone will ring for every ride', ring: 'You can turn the screen off or open another app. Open Adeeg at least once an hour to stay online.', ringTest: 'Try the ringtone', ringSent: 'Turn the screen off now: it will ring in a few seconds', ringFail: 'The ringtone is not ready. Go offline, then online again.',
+    ringTitle: 'Your phone will ring for every ride', ring: 'You can turn the screen off or open another app. Open Adeeg at least once an hour to stay online.', ringTest: 'Try the ringtone', ringSent: 'Now turn the screen off: it will ring again in 10 seconds', ringVol: 'Turn the volume up while it rings.', ringTouch: 'Tap this button so it can ring with the screen off.', msTitle: 'Adeeg: you are online', msText: 'Your phone will ring for every ride', msRing: 'New ride!', ringFail: 'The ringtone is not ready. Go offline, then online again.',
     ringAsk: 'To receive rides even with the screen off, allow notifications.', ringOn: 'Turn on the ringtone', ringErr: 'The ringtone could not be turned on. Try again, or send a screenshot of this message: {e}',
     ringDenied: 'Notifications are blocked. In Chrome, tap the symbol left of the address, then Permissions, Notifications, Allow.', ringIos: 'On iPhone: tap Share, then “Add to Home Screen”. Then open Adeeg from that icon so your phone can ring.',
     awayTitle: 'You were offline for {n} min', awayBack: 'Adeeg was no longer on screen. You are online again.',
@@ -417,7 +417,7 @@ const S = {
   gps: 'pending', gpsPos: null, manualPos: null, tapMode: null, tapNext: false, centered: false, sheetMin: false, searching: false, stage: '', allPlaces: false,
   dest: null, vehicle: 'taxi', note: '', q: '', edit: 'dest', askedPickup: false, // edit : ce que la recherche et la carte remplissent (dest ou pickup)
   ride: null, rideId: store.get('adeeg.ride'), nearby: [], confirmCancel: false, ordering: false,
-  wantOnline: false, online: false, away: null, awayUntil: 0, push: '', pushErr: '', offer: null, offerDeadline: 0, offerTotal: 40, // push : on, ask, denied, ios, no dride: null, today: null, due: 0, lastDone: null,
+  wantOnline: false, online: false, away: null, awayUntil: 0, push: '', pushErr: '', sound: false, offer: null, offerDeadline: 0, offerTotal: 40, // push : on, ask, denied, ios, no dride: null, today: null, due: 0, lastDone: null,
   net: true, regRole: null, orderErr: '', screen: null
 };
 function getToken() {
@@ -467,7 +467,7 @@ function rideLocksPickup() { return S.mode === 'passenger' && S.ride && !['cance
 function startGps() {
   if (!('geolocation' in navigator)) { S.gps = 'error'; return; }
   navigator.geolocation.watchPosition(p => {
-    S.gpsPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
+    S.gpsPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), at: Date.now() };
     S.gps = inDj(S.gpsPos) ? 'ok' : 'outside';
     render();
   }, err => { S.gps = err.code === 1 ? 'denied' : 'error'; render(); },
@@ -750,7 +750,8 @@ function viewPassenger() {
 }
 // Le téléphone sonnera-t-il hors de l'écran ? Sinon, dire au chauffeur quoi faire
 function ringBox() {
-  if (S.push === 'on') return `<div class="alert green"><b>${esc(t('ringTitle'))}</b>${esc(t('ring'))}<br><button data-act="ring-test">${esc(t('ringTest'))}</button></div>`;
+  if (S.push === 'on' && !S.sound) return `<div class="alert"><b>${esc(t('ringOn'))}</b>${esc(t('ringTouch'))}<br><button data-act="ring-on">${esc(t('ringOn'))}</button></div>`;
+  if (S.push === 'on') return `<div class="alert green"><b>${esc(t('ringTitle'))}</b>${esc(t('ring'))} ${esc(t('ringVol'))}<br><button data-act="ring-test">${esc(t('ringTest'))}</button></div>`;
   const how = S.push === 'denied' ? t('ringDenied') : S.push === 'ios' ? t('ringIos') : S.push === 'ask' ? t('ringAsk') : S.push === 'err' ? t('ringErr', { e: S.pushErr }) : '';
   return `<div class="alert"><b>${esc(t('stayTitle'))}</b>${esc(t('stay'))}${how ? `<br><br>${esc(how)}` : ''}${['ask', 'denied', 'err'].includes(S.push) ? `<br><button data-act="ring-on">${esc(t('ringOn'))}</button>` : ''}</div>`;
 }
@@ -796,7 +797,7 @@ function viewDriver() {
   const isFree = d.free_until && djToday() <= d.free_until;
   const on = S.wantOnline;
   const baj = d.vehicle === 'bajaaj', out = baj && !!myPos() && !inBalbala(myPos());
-  return { key: 'didle:' + lang + ':' + baj + ':' + out + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + td.fee + ':' + S.due + ':' + isFree + ':' + S.away + ':' + S.push, html: `
+  return { key: 'didle:' + lang + ':' + baj + ':' + out + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + td.fee + ':' + S.due + ':' + isFree + ':' + S.away + ':' + S.push + ':' + S.sound, html: `
     <h2><span class="led${S.online ? ' on' : ''}"></span>${esc(S.online ? t('isOnline') : t('isOffline'))}</h2>
     ${S.away ? `<div class="alert red" role="alert"><b>${esc(t(on ? 'awayTitle' : 'closedTitle', { n: S.away }))}</b>${esc(t(on ? 'awayBack' : 'closed', { n: S.away }))}</div>` : ''}
     ${on && myPos() ? ringBox() : `<p class="hint">${esc(myPos() ? t('keepOpen') : t('needPos'))}</p>`}
@@ -929,7 +930,7 @@ function menuScreen() {
 function helpScreen() { showScreen(`<button class="back" data-act="close">${esc(t('back'))}</button><h2>${esc(t('menuHelp'))}</h2><p>${esc(t('help'))}</p><div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(t('feeRule'))}</div><p class="pilot">${esc(t('pilotNote'))}</p>`, 'help'); }
 
 // ---------- Actions ----------
-function setMode(m) { S.mode = m; lastKey = ''; fitKey = ''; S.centered = false; S.confirmCancel = false; if (m !== 'driver') { S.wantOnline = false; keepAwake(false); } }
+function setMode(m) { S.mode = m; lastKey = ''; fitKey = ''; S.centered = false; S.confirmCancel = false; if (m !== 'driver') { S.wantOnline = false; liveAudio(false); keepAwake(false); } }
 let actx = null;
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
 function ding(delay = 0) {
@@ -942,6 +943,63 @@ function ding(delay = 0) {
   } catch (e) {}
 }
 function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+// ---------- Vraie sonnerie ----------
+// Une page qui joue du son n'est pas mise en pause quand l'écran s'éteint. En ligne, Adeeg joue donc un son trop faible
+// pour être entendu ; quand une course arrive, le même lecteur passe à la sonnerie, en boucle, jusqu'à la réponse.
+let snd = null, ringEnd = 0, ringFor = null;
+const sounds = {};
+function wav(sec, wave) {
+  const rate = 16000, n = sec * rate, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const str = (o, x) => [...x].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, wave(i / rate))) * 32767, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+const quiet = () => sounds.q || (sounds.q = wav(12, x => 0.0006 * Math.sin(2 * Math.PI * 50 * x)));
+const NOTES = [1047, 1319, 1568, 2093, 1568, 1319];
+const melody = () => sounds.r || (sounds.r = wav(4, x => { // deux salves de 1,5 s puis un court silence
+  const y = x % 2; if (y > 1.5) return 0;
+  const f = NOTES[Math.floor(y / 0.125) % 6], z = y % 0.125, w = 2 * Math.PI * f * x;
+  return Math.min(1, z / 0.004, (0.125 - z) / 0.01) * (0.72 * Math.sin(w) + 0.3 * Math.sin(2 * w) + 0.16 * Math.sin(3 * w));
+}));
+function sessionInfo() {
+  if (!('mediaSession' in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = snd ? new MediaMetadata({ title: t(ringEnd ? 'msRing' : 'msTitle'), artist: ringEnd ? 'Adeeg' : t('msText'), artwork: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }) : null;
+    ['play', 'pause', 'stop'].forEach(a => navigator.mediaSession.setActionHandler(a, snd ? () => { if (snd) snd.play().catch(() => {}); } : null)); // on ne coupe pas la sonnerie par erreur
+  } catch (e) {}
+}
+async function playSound(src) {
+  if (!snd) {
+    snd = new Audio(); snd.loop = true;
+    snd.addEventListener('timeupdate', () => { if (ringEnd && Date.now() > ringEnd) stopRing(); });
+    snd.addEventListener('pause', () => { if (snd && snd.paused) setSound(false); });
+    snd.addEventListener('playing', () => setSound(true));
+  }
+  if (snd.src !== src) { snd.src = src; snd.volume = 1; }
+  sessionInfo();
+  try { await snd.play(); return true; } catch (e) { if (e && e.name === 'AbortError') return !snd.paused; setSound(false); return false; }
+}
+function setSound(v) { if (S.sound !== v) { S.sound = v; if (S.mode) render(); } }
+// À appeler dans un appui du doigt : le navigateur n'autorise le son qu'après un geste
+function liveAudio(on) {
+  if (on) { if (!ringEnd) playSound(quiet()); return; }
+  ringEnd = 0; ringFor = null;
+  if (snd) { const x = snd; snd = null; x.pause(); x.removeAttribute('src'); x.load(); }
+  S.sound = false; sessionInfo();
+}
+function startRing(ms, id) {
+  ringEnd = Date.now() + ms; ringFor = id || null;
+  buzz([600, 200, 600, 200, 900, 400, 600, 200, 600]);
+  return playSound(melody());
+}
+function stopRing() {
+  if (!ringEnd) return;
+  ringEnd = 0; ringFor = null; buzz(0);
+  if (S.wantOnline) playSound(quiet()); else liveAudio(false);
+}
+document.addEventListener('pointerup', () => { if (S.mode === 'driver' && S.wantOnline && !S.sound && !ringEnd) liveAudio(true); }, true);
 let wakeLock = null;
 async function keepAwake(on) {
   try {
@@ -981,7 +1039,15 @@ async function enablePush(ask) {
 async function clearAlerts() {
   try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) (await reg.getNotifications()).forEach(n => n.close()); } catch (e) {}
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'wake' && S.mode === 'driver') { S.away = null; S.wantOnline = true; keepAwake(true); render(); tick(); } });
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  const m = e.data, port = e.ports && e.ports[0];
+  if (!m || (m.at && Date.now() - m.at > 5000)) return; // message resté en attente pendant que la page dormait
+  if (m.ring) { // une course (ou un essai) : la page joue la sonnerie si elle le peut
+    if (S.mode !== 'driver') { if (port) port.postMessage('no'); return; }
+    startRing(m.ring, m.offer).then(ok => { if (port) port.postMessage(ok ? 'ring' : 'no'); });
+    if (m.offer) tick();
+  } else if (m.hush) { if (m.hush === true || !ringFor || m.hush === ringFor) stopRing(); if (port) port.postMessage('ok'); tick(); }
+  if (m === 'wake' && S.mode === 'driver') { S.away = null; S.wantOnline = true; keepAwake(true); liveAudio(true); render(); tick(); } });
 
 async function act(a, el) {
   try {
@@ -1060,14 +1126,17 @@ async function act(a, el) {
         if (S.gpsPos && inDj(S.gpsPos)) S.manualPos = null; // course finie : on repart de la vraie position
         render(); tick(); break;
       }
-      case 'go-online': unlockAudio(); S.away = null; S.wantOnline = true; keepAwake(true); enablePush(true); render(); tick(); break;
-      case 'ring-on': enablePush(true); break;
-      case 'ring-test': // quelques secondes pour laisser le temps d'éteindre l'écran
-        toast(t('ringSent')); setTimeout(async () => { try { if (!await rpc('test_push')) toast(t('ringFail')); } catch (e) { toast(errText(e)); } }, 6000); break;
-      case 'go-offline': S.away = null; store.del(BEAT); S.wantOnline = false; keepAwake(false); render(); tick(); break;
+      case 'go-online': unlockAudio(); S.away = null; S.wantOnline = true; liveAudio(true); keepAwake(true); enablePush(true); render(); tick(); break;
+      case 'ring-on': liveAudio(true); enablePush(true); break;
+      case 'ring-test': { // sonne tout de suite, puis de nouveau dans 10 s (envoi retardé par le serveur, la page peut dormir)
+        startRing(4000); toast(t('ringSent'));
+        if (!await rpc('test_push')) toast(t('ringFail'));
+        break;
+      }
+      case 'go-offline': S.away = null; store.del(BEAT); S.wantOnline = false; liveAudio(false); keepAwake(false); render(); tick(); break;
       case 'accept': case 'decline': {
         const o = S.offer; if (!o) break;
-        S.offer = null; render(); clearAlerts();
+        S.offer = null; stopRing(); render(); clearAlerts();
         try {
           const r = await rpc('respond_offer', { p_ride: o.id, p_accept: a === 'accept' });
           if (a === 'accept') { S.dride = r; S.confirmCancel = false; }
@@ -1169,26 +1238,28 @@ function checkAway(closed, rings) { // rings : la sonnerie est active, le chauff
 }
 async function pollDriver() {
   if (S.away && S.awayUntil && Date.now() > S.awayUntil) S.away = null;
-  const p = myPos();
+  // Écran éteint, le téléphone ne donne plus la position : on n'envoie pas une ancienne position comme si elle était neuve
+  const p = document.hidden && !(S.gpsPos && Date.now() - S.gpsPos.at < 60000) ? null : myPos();
   const r = await rpc('driver_poll', { p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_online: S.wantOnline });
   if (S.push === 'on' && !r.push && !document.hidden) enablePush(false); // abonnement périmé : on le renouvelle
   if (S.wantOnline === null) { // ouverture de la page : on reprend l'état connu du serveur
     S.wantOnline = r.online && r.push; // sans sonnerie, il faut toucher « Passer en ligne » pour que le son marche
-    if (S.wantOnline) keepAwake(true); else checkAway(true, r.push);
+    if (S.wantOnline) { keepAwake(true); liveAudio(true); } else checkAway(true, r.push);
   }
   if (S.wantOnline && r.online) store.set(BEAT, String(Date.now()));
   S.me = r.me; S.online = r.online; S.today = r.today; S.due = r.due; S.dride = r.ride;
   const prev = S.offer;
   S.offer = r.offer;
-  if (prev && !S.offer) clearAlerts();
+  if (prev && !S.offer) { clearAlerts(); stopRing(); }
+  else if (!S.offer && ringFor) stopRing();
   if (S.offer) {
     const deadline = Date.now() + (S.offer.offer_left || 0) * 1000;
-    if (!prev || prev.id !== S.offer.id) { S.offerTotal = Math.max(1, S.offer.offer_left || 40); S.offerDeadline = deadline; ding(0); ding(0.7); buzz([400, 200, 400, 200, 400]); }
+    if (!prev || prev.id !== S.offer.id) { S.offerTotal = Math.max(1, S.offer.offer_left || 40); S.offerDeadline = deadline; if (!ringEnd || ringFor !== S.offer.id) startRing(S.offerTotal * 1000, S.offer.id).then(ok => { if (!ok) { ding(0); ding(0.7); } }); }
     else S.offerDeadline = Math.min(S.offerDeadline, deadline);
   }
   if (S.me && S.me.driver && S.me.driver.status !== 'approved') S.wantOnline = false;
   render();
-  return (S.wantOnline || S.dride || S.offer) ? 4000 : 20000;
+  return !(S.wantOnline || S.dride || S.offer) ? 20000 : document.hidden && !S.offer ? 15000 : 4000;
 }
 function resetAccount() {
   store.del('adeeg.token'); store.del('adeeg.ride');
@@ -1210,7 +1281,7 @@ async function boot() {
     if (me) { S.me = me; setMode(me.role === 'driver' ? 'driver' : 'passenger'); 
       if (S.mode === 'driver') {
         const wake = /^\?enligne\b/.test(location.search); // notification « Vous êtes passé hors ligne » touchée
-        S.wantOnline = wake ? true : null; enablePush(false); if (wake) { keepAwake(true); history.replaceState(null, '', './'); } // sinon un rechargement remettrait en ligne
+        S.wantOnline = wake ? true : null; enablePush(false); if (wake) { keepAwake(true); liveAudio(true); history.replaceState(null, '', './'); } // sinon un rechargement remettrait en ligne
       }
       $('top').hidden = false; render(true); tick(); }
     else if (/^\?chauffeur\b/.test(location.search)) regForm('driver'); // lien du code QR de la fiche chauffeur
