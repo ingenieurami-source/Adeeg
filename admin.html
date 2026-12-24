@@ -303,11 +303,11 @@ function render() {
     <div class="card scroll" style="padding:4px 8px"><table><thead><tr><th>Heure</th><th>État</th><th>Véhicule</th><th>Destination</th><th>Passager</th><th>Chauffeur</th><th class="num">Prix</th><th></th></tr></thead><tbody>
     ${D.rides.length ? D.rides.map(rideRow).join('') : '<tr><td colspan="8" class="empty">Aucune course pour l’instant.</td></tr>'}</tbody></table></div>`;
 }
-// Abonnements du soir : paiement par Waafi entre 20 h et 22 h, validation avant 23 h
+// Abonnements du soir : paiement par Waafi de 20 h à 22 h, validation de 22 h à 23 h
 function subsBox(s, ds) {
   const list = ds.filter(d => d.status === 'approved' && d.pay_day), first = s.first_pay;
   return `<h2>Abonnements à valider (${list.length})</h2><div class="card subs">
-    <p>Les chauffeurs paient par Waafi${D.pay_to ? ' au <b>' + esc(D.pay_to.replace(/(..)(?=.)/g, '$1\u00a0')) + '</b>' : ''} entre 20 h et 22 h. Vérifiez vos paiements reçus, puis validez <b>avant 23 h</b> : à 23 h, un chauffeur non validé ne reçoit plus de courses.</p>
+    <p>Les chauffeurs paient par Waafi${D.pay_to ? ' au <b>' + esc(D.pay_to.replace(/(..)(?=.)/g, '$1\u00a0')) + '</b>' : ''} entre 20 h et 22 h. Vérifiez vos paiements reçus, puis validez <b>entre 22 h et 23 h</b> : à 23 h, un chauffeur non validé ne reçoit plus de courses.</p>
     ${list.length ? list.map(d => { const c = confirm && confirm.kind === 'sub' && confirm.id === d.id, late = d.covered_until < subDay();
       return `<div class="sub"><span><b>${esc(d.name)}</b> · ${esc(d.plate)}<small>${esc(d.phone.replace('+253', '').replace(/(..)(?=.)/g, '$1 '))} · ${late ? 'bloqué · ' : ''}pour ${esc(dayText(d.pay_day))}</small></span><span class="acts">${c
         ? `<span>${esc(fdj(d.fee))} reçus ?</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="sub" data-id="${d.id}" data-d="${d.pay_day}">Oui, valider</button>`
@@ -318,10 +318,10 @@ function subsBox(s, ds) {
 function dayBox(ds) {
   const list = ds.filter(d => d.status === 'approved' && d.covered_until >= subDay());
   return `<h2>Abonnés du jour (${list.filter(d => !d.off).length})</h2><div class="card subs">
-    <p>Accès ouvert jusqu’au ${esc(dayText(subDay()))} à 23 h.</p>
+    <p>Accès ouvert jusqu’au ${esc(dayText(subDay()))} à 23 h.</p>
     ${list.length ? list.map(d => { const c = confirm && confirm.kind === 'off' && confirm.id === d.id;
       return `<div class="sub"><span><b>${esc(d.name)}</b> · ${esc(d.plate)}<small>${esc(d.off ? 'Retiré pour aujourd’hui' : subText(d))}</small></span><span class="acts">${c
-        ? `<span>Couper son accès jusqu’à 23 h ?</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="day-off" data-id="${d.id}">Oui, retirer</button>`
+        ? `<span>Couper son accès jusqu’à 23 h ?</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="day-off" data-id="${d.id}">Oui, retirer</button>`
         : d.off ? `<button class="btn ok" data-a="day-on" data-id="${d.id}">Remettre</button>` : `<button class="btn" data-a="ask-off" data-id="${d.id}">Retirer</button>`}</span></div>`; }).join('')
       : '<p><b>Aucun abonné pour cette journée.</b></p>'}</div>`;
 }

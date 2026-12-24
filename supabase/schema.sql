@@ -208,7 +208,7 @@ begin
 end $$;
 
 -- ---------- Abonnement ----------
--- Après la période gratuite, le chauffeur paie par Waafi chaque soir (20 h à 22 h) et l'administrateur valide vers 23 h.
+-- Après la période gratuite, le chauffeur paie par Waafi chaque soir (20 h à 22 h) et l'administrateur valide de 22 h à 23 h.
 -- Une journée d'abonnement va de 23 h à 23 h : à 23 h, un chauffeur non validé ne reçoit plus de courses.
 create or replace function app.sub_day() -- journée d'abonnement en cours : après 23 h, c'est déjà celle du lendemain
 returns date language sql stable set search_path = pg_catalog as $$
