@@ -42,7 +42,7 @@ a{color:var(--pri)}
 .banner{pointer-events:auto;background:#14212b;color:#fff;border-radius:12px;padding:10px 12px;font-size:14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .banner.warn{background:#8a5a00}
 .banner.tap{background:var(--pri)}
-.banner button{margin-left:auto;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:6px 10px;font-weight:600;font-size:13px}
+.banner button{flex:none;margin-left:auto;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:6px 10px;font-weight:600;font-size:13px}
 #map{position:fixed;inset:0;z-index:1;background:#e8eef2}
 .leaflet-top{top:calc(env(safe-area-inset-top) + 64px)}
 .leaflet-control-attribution{font-size:10px}
@@ -70,6 +70,14 @@ a{color:var(--pri)}
 .sheet.full{max-height:calc(100vh - 66px);max-height:calc(100dvh - 66px)}
 .sheet.full h2,.sheet.full .trip,.sheet.full .tail{display:none}
 @media(min-width:760px){.sheet,.sheet.full{left:16px;right:auto;width:420px;bottom:16px;border-radius:22px;max-height:calc(100vh - 110px)}}
+.msearch{display:none;align-items:center;gap:10px;margin:0 16px calc(env(safe-area-inset-bottom) + 16px);min-height:48px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:var(--card);color:var(--ink);font-size:16px;text-align:left}
+.msearch svg{width:20px;height:20px;flex:none;color:var(--pri)}
+.sheet.min.ms .msearch{display:flex}
+.sheet.min.ms .grab{padding-bottom:12px}
+.pt[data-act]{cursor:pointer}
+.pt button,.pt.on small,.grab small,.chip.more,.msearch svg{color:light-dark(#1f6fb2,#7ab8ec)!important}
+.pt.on small{color:var(--pri);font-weight:700}
+.plab{font:700 12px/16px Inter,system-ui,sans-serif;color:#0d2b45;white-space:nowrap;text-align:center;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff}
 .sheet h2{font-size:22px;margin-bottom:10px}
 .sheet p{margin:6px 0}
 .muted{color:var(--muted)}
@@ -135,7 +143,7 @@ a{color:var(--pri)}
 .cd b{position:absolute;inset:0;display:grid;place-items:center;font:700 20px/1 Poppins,sans-serif}
 .err{color:var(--acc);font-size:14px;min-height:20px;margin-top:6px}
 </style>
-<section class="sheet" id="sheet" hidden><button class="grab" id="grab" data-act="sheet-toggle"><i></i><span><b id="mini"></b><small id="miniAct"></small></span></button><div class="body" id="sheetBody" aria-live="polite"></div></section>
+<section class="sheet" id="sheet" hidden><button class="grab" id="grab" data-act="sheet-toggle"><i></i><span><b id="mini"></b><small id="miniAct"></small></span></button><button class="msearch" id="msearch" data-act="open-search" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg><span id="msText"></span></button><div class="body" id="sheetBody" aria-live="polite"></div></section>
 
 <style>
 .screen{position:fixed;inset:0;z-index:1100;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 24px)}
@@ -191,7 +199,7 @@ label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/leaflet.js"></script>
-<script src="lieux.js?v=3"></script>
+<script src="lieux.js?v=4"></script>
 <script>
 {
 // ---------- Réglages ----------
@@ -231,13 +239,13 @@ const T = {
     consent: 'J’accepte qu’Adeeg utilise mon nom, mon numéro et ma position uniquement pour organiser les courses. Mon numéro n’est montré qu’au chauffeur ou au passager de ma course.',
     continue: 'Continuer', saving: 'Enregistrement…',
     where: 'Où allez-vous ?', from: 'Départ', to: 'Arrivée', myPos: 'Ma position', chosenPos: 'Point choisi sur la carte',
-    change: 'Modifier', searchPh: 'Rechercher un quartier', tapHint: 'Quartier absent de la liste ? Choisissez l’endroit sur la carte.',
-    onMap: 'Sur la carte', destPh: 'Quartier ou point sur la carte', setDest: 'Touchez votre destination sur la carte.', nextDest: 'Départ noté. Touchez maintenant votre destination.',
+    change: 'Modifier', searchPh: 'Rechercher un quartier', searchFrom: 'Rechercher le quartier de départ', searchTo: 'Rechercher le quartier d’arrivée', whereFrom: 'D’où partez-vous ?', gpsHere: 'Ma position actuelle', keepPk: 'Garder ce départ', choose: 'Choisir', noPk: 'À indiquer', tapHint: 'Quartier absent de la liste ? Choisissez l’endroit sur la carte.',
+    onMap: 'Sur la carte', destPh: 'Quartier ou point sur la carte', setDest: 'Touchez votre arrivée : un quartier (point bleu) ou l’endroit exact.', nextDest: 'Départ noté. Touchez maintenant votre arrivée, ou recherchez le quartier.',
     allPlaces: 'Tous les quartiers ({n})', fewer: 'Liste courte', didYou: 'Vouliez-vous dire :', fold: 'Replier le panneau', unfold: 'Déplier', backList: 'Retour à la liste', back1: 'Retour', driverMini: 'Mon tableau de bord',
     near: 'Près de {p}', pinned: 'Point sur la carte', noPlace: 'Ce nom n’est pas dans la liste.',
-    locating: 'Recherche de votre position…', noGps: 'Position introuvable. Touchez la carte pour indiquer où vous êtes.',
-    outside: 'Votre position semble hors de Djibouti. Touchez la carte pour indiquer où vous êtes.',
-    setPickup: 'Touchez la carte là où vous êtes.', setMyPos: 'Touchez la carte là où se trouve votre véhicule.', cancelShort: 'Annuler',
+    locating: 'Recherche de votre position…', noGps: 'Position introuvable. Choisissez votre quartier de départ.',
+    outside: 'Votre position semble hors de Djibouti. Choisissez votre quartier de départ.',
+    setPickup: 'Touchez votre départ : un quartier (point bleu) ou l’endroit exact.', setMyPos: 'Touchez la carte là où se trouve votre véhicule.', cancelShort: 'Annuler',
     pickupSet: 'Départ mis à jour', useGps: 'Utiliser mon GPS',
     online: '{n} en ligne · ~{m} min', noneOnline: 'Aucun en ligne pour l’instant',
     bajZone: 'Seulement à l’intérieur de Balbala', bajDriver: 'Les bajaaj circulent uniquement à Balbala : Adeeg ne vous propose que des courses à l’intérieur de Balbala.', bajOut: 'Vous êtes hors de Balbala. Revenez dans la zone verte pour recevoir des courses.', e_BAJAAJ_ZONE: 'Les bajaaj circulent uniquement à Balbala. Choisissez un taxi.',
@@ -289,13 +297,13 @@ const T = {
     consent: 'I agree that Adeeg uses my name, number and location only to arrange rides. My number is shown only to the driver or passenger of my ride.',
     continue: 'Continue', saving: 'Saving…',
     where: 'Where to?', from: 'Pickup', to: 'Drop-off', myPos: 'My location', chosenPos: 'Point picked on the map',
-    change: 'Change', searchPh: 'Search a neighbourhood', tapHint: 'Not in the list? Pick the spot on the map.',
-    onMap: 'On the map', destPh: 'Neighbourhood or point on the map', setDest: 'Tap your destination on the map.', nextDest: 'Pickup saved. Now tap your destination.',
+    change: 'Change', searchPh: 'Search a neighbourhood', searchFrom: 'Search pickup neighbourhood', searchTo: 'Search destination', whereFrom: 'Where from?', gpsHere: 'My current location', keepPk: 'Keep this pickup', choose: 'Choose', noPk: 'Not set', tapHint: 'Not in the list? Pick the spot on the map.',
+    onMap: 'On the map', destPh: 'Neighbourhood or point on the map', setDest: 'Tap your destination: a neighbourhood (blue dot) or the exact spot.', nextDest: 'Pickup saved. Now tap your destination, or search for it.',
     allPlaces: 'All neighbourhoods ({n})', fewer: 'Short list', didYou: 'Did you mean:', fold: 'Fold the panel', unfold: 'Open', backList: 'Back to the list', back1: 'Back', driverMini: 'My dashboard',
     near: 'Near {p}', pinned: 'Point on the map', noPlace: 'This name is not in the list.',
-    locating: 'Finding your location…', noGps: 'Location not found. Tap the map to show where you are.',
-    outside: 'Your location seems outside Djibouti. Tap the map to show where you are.',
-    setPickup: 'Tap the map where you are.', setMyPos: 'Tap the map where your vehicle is.', cancelShort: 'Cancel',
+    locating: 'Finding your location…', noGps: 'Location not found. Choose your pickup neighbourhood.',
+    outside: 'Your location seems outside Djibouti. Choose your pickup neighbourhood.',
+    setPickup: 'Tap your pickup: a neighbourhood (blue dot) or the exact spot.', setMyPos: 'Tap the map where your vehicle is.', cancelShort: 'Cancel',
     pickupSet: 'Pickup updated', useGps: 'Use my GPS',
     online: '{n} online · ~{m} min', noneOnline: 'None online right now',
     bajZone: 'Only within Balbala', bajDriver: 'Bajaaj may only drive in Balbala: Adeeg only offers you rides within Balbala.', bajOut: 'You are outside Balbala. Go back to the green area to receive rides.', e_BAJAAJ_ZONE: 'Bajaaj may only drive in Balbala. Choose a taxi.',
@@ -399,7 +407,7 @@ const SVG = {
 const S = {
   token: null, me: null, mode: null,
   gps: 'pending', gpsPos: null, manualPos: null, tapMode: null, tapNext: false, centered: false, sheetMin: false, searching: false, stage: '', allPlaces: false,
-  dest: null, vehicle: 'taxi', note: '', q: '',
+  dest: null, vehicle: 'taxi', note: '', q: '', edit: 'dest', askedPickup: false, // edit : ce que la recherche et la carte remplissent (dest ou pickup)
   ride: null, rideId: store.get('adeeg.ride'), nearby: [], confirmCancel: false, ordering: false,
   wantOnline: false, online: false, away: null, awayUntil: 0, offer: null, offerDeadline: 0, dride: null, today: null, due: 0, lastDone: null,
   net: true, regRole: null, orderErr: '', screen: null
@@ -471,7 +479,26 @@ const ICON = {
   pick: L.divIcon({ className: 'mk mk-pick', html: '<div>A</div>', iconSize: [30, 30], iconAnchor: [15, 15] }),
   dest: L.divIcon({ className: 'mk', html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39S2 22.5 2 14a13 13 0 0126 0c0 8.5-13 25-13 25z" fill="#d7141a" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>', iconSize: [30, 40], iconAnchor: [15, 39] })
 };
+const placeDots = L.layerGroup().addTo(map), placeNames = L.layerGroup().addTo(map);
 const layer = L.layerGroup().addTo(map);
+const choosing = () => S.mode === 'passenger' && !S.ride && (S.edit === 'pickup' || !S.dest || !!S.tapMode);
+const placeRows = () => PLACES.map(p => ({ key: p.id, name: placeName(p), lat: p.lat, lng: p.lng, top: p.top, p }));
+let placesKey = '';
+// Points bleus et noms des quartiers pendant le choix du départ ou de l'arrivée ; redessinés seulement si la vue change
+function drawPlaces() {
+  const show = choosing(), me = myPos();
+  const bas = $('sheet').hidden || window.innerWidth >= 760 ? 0 : $('sheet').offsetHeight;
+  const haut = $('banners').firstChild ? Math.round($('banners').getBoundingClientRect().bottom) + 4 : 66; // pas de nom caché sous le bandeau
+  const c = map.getCenter();
+  const key = show ? [lang, haut, PLACES.length, map.getZoom(), c.lat.toFixed(5), c.lng.toFixed(5), bas, map.getSize().x, me ? me.lat.toFixed(4) + me.lng.toFixed(4) : '', PLACES.map(p => p.lat + p.fr).join()].join('|') : '';
+  if (key === placesKey) return;
+  placesKey = key; placeDots.clearLayers(); placeNames.clearLayers();
+  if (!show) return;
+  const rows = placeRows(), size = map.getSize();
+  rows.forEach(p => { const q = map.latLngToContainerPoint([p.lat, p.lng]); if (q.x > -20 && q.y > -20 && q.x < size.x + 20 && q.y < size.y + 20) L.circleMarker([p.lat, p.lng], { interactive: false, radius: 7, color: '#fff', weight: 2, fillColor: '#1f6fb2', fillOpacity: 1 }).addTo(placeDots); });
+  window.nomsSurCarte(map, placeNames, rows, { haut, bas, eviter: me ? [me] : [] });
+}
+map.on('moveend zoomend', drawPlaces);
 let fitKey = '';
 function sheetPad() { const h = $('sheet').hidden ? 0 : $('sheet').offsetHeight; return window.innerWidth >= 760 ? { tl: [440, 90], br: [40, 40] } : { tl: [30, 90], br: [30, h + 20] }; }
 // Centre un point dans la partie de la carte que le panneau du bas ne cache pas
@@ -494,6 +521,7 @@ function fit(points, key) {
 }
 function drawMap() {
   layer.clearLayers();
+  drawPlaces();
   const add = (ll, icon) => L.marker(ll, { icon, keyboard: false, interactive: false }).addTo(layer);
   const line = (a, b, color) => L.polyline([a, b], { color, weight: 4, dashArray: '8 8', opacity: .85, interactive: false }).addTo(layer);
   const me = myPos();
@@ -516,7 +544,7 @@ function drawMap() {
     }
     const shown = S.dest ? S.nearby.filter(n => n.v === S.vehicle) : S.nearby;
     shown.forEach(n => add([n.lat, n.lng], vehIcon(n.v)));
-    if (me) add([me.lat, me.lng], ICON.me);
+    if (me) add([me.lat, me.lng], me.manual ? ICON.pick : ICON.me);
     if (S.dest) {
       add([S.dest.lat, S.dest.lng], ICON.dest);
       if (me) { line([me.lat, me.lng], [S.dest.lat, S.dest.lng], '#d7141a'); fit([[me.lat, me.lng], [S.dest.lat, S.dest.lng]], 'pq:' + S.dest.lat + ',' + S.dest.lng); }
@@ -534,24 +562,28 @@ function drawMap() {
     } else if (me) fit([[me.lat, me.lng]], 'didle');
   }
 }
+// Départ choisi (quartier de la liste, point bleu ou endroit touché) : on passe à l'arrivée si elle manque
+function setPickup(ll, label, onMap) {
+  S.manualPos = { lat: ll.lat, lng: ll.lng, manual: true, label: label || '' };
+  S.edit = 'dest'; S.tapMode = null; S.tapNext = false; S.q = ''; S.searching = false; S.orderErr = ''; lastKey = ''; fitKey = '';
+  if (!S.dest && onMap) { S.tapMode = 'dest'; S.tapNext = true; } else if (S.dest) toast(t('pickupSet'));
+  render(); if (!S.dest) centerOn([ll.lat, ll.lng], Math.min(map.getZoom(), 15)); tick();
+}
+function setDest(ll, label) {
+  S.dest = { lat: ll.lat, lng: ll.lng, label }; S.tapMode = null; S.tapNext = false; S.q = ''; S.searching = false; S.orderErr = ''; lastKey = '';
+  S.edit = !myPos() && S.gps !== 'pending' ? 'pickup' : 'dest'; // sans position, on demande le départ
+  render();
+}
 map.on('click', e => {
-  const ll = { lat: e.latlng.lat, lng: e.latlng.lng };
-  if (!inDj(ll)) return;
-  const passenger = S.mode === 'passenger' && !rideLocksPickup() && !S.ride;
-  // Point de départ touché : si la destination manque, on la demande tout de suite sur la carte
-  const setPickup = () => {
-    S.manualPos = { ...ll, manual: true }; S.tapMode = null;
-    if (passenger && !S.dest) { S.tapMode = 'dest'; S.tapNext = true; } else toast(t('pickupSet'));
-    render(); tick();
-  };
-  if (S.tapMode && S.tapMode !== 'dest') { setPickup(); return; }
-  if (passenger) {
-    if (S.dest && !S.tapMode) return; // un appui sur la carte ne change pas une destination déjà choisie
-    if (!S.tapMode && !myPos()) { setPickup(); return; }
-    S.dest = { ...ll, label: nearLabel(ll) }; S.tapMode = null; S.tapNext = false; S.orderErr = '';
-    render();
-  } else if (S.mode === 'driver' && !myPos()) {
-    S.manualPos = { ...ll, manual: true }; render(); tick();
+  const at = { lat: e.latlng.lat, lng: e.latlng.lng };
+  if (S.mode === 'passenger' && !S.ride) {
+    if (!choosing()) return; // un appui sur la carte ne change pas une course déjà prête à commander
+    const hit = window.lieuTouche(map, placeRows(), e.containerPoint, 20), ll = hit || at;
+    if (!inDj(ll)) return;
+    if (S.tapMode ? S.tapMode === 'pickup' : S.edit === 'pickup') setPickup(ll, hit && hit.name, true);
+    else setDest(ll, hit ? hit.name : nearLabel(ll));
+  } else if (S.mode === 'driver' && inDj(at) && (S.tapMode || !myPos())) {
+    S.manualPos = { ...at, manual: true }; S.tapMode = null; toast(t('pickupSet')); render(); tick();
   }
 });
 
@@ -563,15 +595,19 @@ function sheetLook() {
   const sh = $('sheet'), min = !!(S.sheetMin || S.tapMode);
   sh.classList.toggle('min', min);
   sh.classList.toggle('full', S.searching && !min);
+  const pk = S.tapMode ? S.tapMode === 'pickup' : S.edit === 'pickup';
+  sh.classList.toggle('ms', min && choosing()); // panneau replié : la recherche reste à portée de main
+  $('msText').textContent = t(pk ? 'searchFrom' : 'searchTo');
   const r = S.ride;
   let m = '';
-  if (S.tapMode && S.tapMode !== 'dest') m = pickupLabel();
+  if (S.tapMode === 'mypos') m = pickupLabel();
+  else if (choosing()) m = t(pk ? 'whereFrom' : 'where');
   else if (S.mode === 'driver') m = S.dride ? (S.dride.dest && S.dride.dest.label) || t('destUnknown') : t('driverMini');
   else if (r) { const h = $('sheetBody').querySelector('h2'); m = h ? h.textContent : ''; }
   else if (S.dest) { const p = myPos(); m = S.dest.label + (p ? ' · ' + fdj(price(S.vehicle, tripKm(p, S.dest))) : ''); }
   else m = t('where');
   $('mini').textContent = m;
-  $('miniAct').textContent = S.tapMode ? (S.tapMode === 'dest' ? t('backList') : t('back1')) : t('unfold');
+  $('miniAct').textContent = S.tapMode ? (S.tapMode === 'mypos' ? t('back1') : t('backList')) : t('unfold');
   $('grab').setAttribute('aria-expanded', String(!min));
   $('grab').setAttribute('aria-label', min ? m + ' · ' + $('miniAct').textContent : t('fold'));
 }
@@ -584,7 +620,7 @@ function foldSheet(on) {
 
 function pickupLabel() {
   const p = myPos();
-  return p ? (p.manual ? nearLabel(p) : t('myPos') + (p.acc ? ` · ±${p.acc} m` : '')) : t('locating');
+  return p ? (p.manual ? p.label || nearLabel(p) : t('myPos') + (p.acc ? ` · ±${p.acc} m` : '')) : t(S.gps === 'pending' ? 'locating' : 'noPk');
 }
 function pickupLine(editable) {
   return `<div class="pt"><span class="dot"></span><div><small>${esc(t('from'))}</small><b id="pkLabel">${esc(pickupLabel())}</b></div>${editable ? `<button data-act="edit-pickup">${esc(t('change'))}</button>` : ''}</div>`;
@@ -597,12 +633,13 @@ const spot = pt => pt.note ? pt.note + ' · ' + nearLabel(pt) : nearLabel(pt);
 function chipsHtml() {
   const chip = p => `<button class="chip" data-act="place" data-id="${esc(p.id)}">${esc(placeName(p))}</button>`;
   const byName = (a, b) => placeName(a).localeCompare(placeName(b), 'fr', { numeric: true });
+  const gps = S.edit === 'pickup' && S.gpsPos && inDj(S.gpsPos) ? `<button class="chip more" data-act="use-gps">${esc(t('gpsHere'))}</button>` : '';
   if (!S.q.trim()) {
     const list = S.allPlaces ? PLACES.slice().sort(byName) : PLACES.filter(p => p.top);
-    return list.map(chip).join('') + `<button class="chip more" data-act="all-places">${esc(S.allPlaces ? t('fewer') : t('allPlaces', { n: PLACES.length }))}</button>`;
+    return gps + list.map(chip).join('') + `<button class="chip more" data-act="all-places">${esc(S.allPlaces ? t('fewer') : t('allPlaces', { n: PLACES.length }))}</button>`;
   }
   const { list, close } = findPlaces(S.q);
-  const map1 = `<button class="chip more" data-act="pick-dest">${esc(t('onMap'))}</button>`;
+  const map1 = `<button class="chip more" data-act="on-map">${esc(t('onMap'))}</button>`;
   if (list.length) return list.map(chip).join('');
   return `<p class="hint" style="width:100%">${esc(t('noPlace'))}${close.length ? ' ' + esc(t('didYou')) : ''}</p>` + close.map(chip).join('') + map1;
 }
@@ -678,11 +715,13 @@ function viewPassenger() {
     }
     return { key: k, html: `<h2>${esc(t('cancelled'))}</h2>${r.cancelled_by === 'admin' ? `<p class="muted">${esc(t('cancelledAdmin'))}</p>` : ''}<button class="cta" data-act="clear-ride">${esc(t('ok'))}</button>` };
   }
-  if (!S.dest) {
-    return { key: 'home:' + lang, html: `<h2>${esc(t('where'))}</h2><div class="trip">${pickupLine(true)}
-        <div class="pt"><span class="dot b"></span><div><small>${esc(t('to'))}</small><b class="muted">${esc(t('destPh'))}</b></div><button data-act="pick-dest">${esc(t('onMap'))}</button></div></div>
-      <input class="search" type="search" data-field="q" placeholder="${esc(t('searchPh'))}" value="${esc(S.q)}" aria-label="${esc(t('searchPh'))}">
-      <div class="chips" id="chips">${chipsHtml()}</div><p class="hint tail" style="margin-top:12px">${esc(t('tapHint'))}</p>` };
+  if (S.edit === 'pickup' || !S.dest) {
+    const pk = S.edit === 'pickup', on = `<button data-act="on-map">${esc(t('onMap'))}</button>`;
+    return { key: 'home:' + lang + ':' + S.edit + ':' + (S.dest ? S.dest.label : '') + ':' + (pk && !!myPos()), html: `<h2>${esc(t(pk ? 'whereFrom' : 'where'))}</h2><div class="trip">
+        <div class="pt${pk ? ' on' : ''}"${pk ? '' : ' data-act="edit-pickup"'}><span class="dot"></span><div><small>${esc(t('from'))}</small><b id="pkLabel">${esc(pickupLabel())}</b></div>${pk ? on : `<button data-act="edit-pickup">${esc(t('change'))}</button>`}</div>
+        <div class="pt${pk ? '' : ' on'}"${pk ? ' data-act="edit-dest"' : ''}><span class="dot b"></span><div><small>${esc(t('to'))}</small><b class="${S.dest ? '' : 'muted'}">${esc(S.dest ? S.dest.label : t('destPh'))}</b></div>${pk ? (S.dest ? '' : `<button data-act="edit-dest">${esc(t('choose'))}</button>`) : on}</div></div>
+      <input class="search" type="search" data-field="q" placeholder="${esc(t(pk ? 'searchFrom' : 'searchTo'))}" value="${esc(S.q)}" aria-label="${esc(t(pk ? 'searchFrom' : 'searchTo'))}">
+      <div class="chips" id="chips">${chipsHtml()}</div>${pk && myPos() ? `<button class="ghost tail" data-act="edit-dest">${esc(t('keepPk'))}</button>` : ''}<p class="hint tail" style="margin-top:12px">${esc(t('tapHint'))}</p>` };
   }
   const p = myPos();
   const k = p ? tripKm(p, S.dest) : null;
@@ -762,9 +801,13 @@ function render(force) {
   const sheet = $('sheet');
   if (!S.mode) { sheet.hidden = true; drawMap(); return; }
   sheet.hidden = false;
+  // Pas de position : on demande d'abord le départ (une seule fois), et on revient à l'arrivée si le GPS répond
+  const idle = S.mode === 'passenger' && !S.ride && !S.dest && !S.tapMode && !S.q && !S.searching;
+  if (idle && !S.askedPickup && !myPos() && S.gps !== 'pending') { S.edit = 'pickup'; S.askedPickup = true; }
+  else if (idle && S.askedPickup && S.edit === 'pickup' && S.gps === 'ok' && !S.manualPos) { S.edit = 'dest'; S.askedPickup = false; }
   const v = S.mode === 'driver' ? viewDriver() : viewPassenger();
   // Nouvelle étape (destination choisie, chauffeur trouvé, offre…) : le panneau se rouvre
-  const stage = S.mode + ':' + (S.mode === 'driver' ? (S.offer ? 'o' + S.offer.id : S.dride ? S.dride.status : S.lastDone ? 'done' : 'idle') : S.ride ? S.ride.status : S.dest ? 'quote' : 'home');
+  const stage = S.mode + ':' + (S.mode === 'driver' ? (S.offer ? 'o' + S.offer.id : S.dride ? S.dride.status : S.lastDone ? 'done' : 'idle') : S.ride ? S.ride.status : S.edit === 'pickup' ? 'from' : S.dest ? 'quote' : 'home');
   if (stage !== S.stage) { S.stage = stage; S.sheetMin = false; S.searching = false; }
   if (force || v.key !== lastKey) { lastKey = v.key; const b = $('sheetBody'); b.innerHTML = v.html; b.scrollTop = 0; }
   sheetLook();
@@ -917,8 +960,18 @@ async function act(a, el) {
       case 'profile': welcome(); break;
       case 'history': historyScreen(); break;
       case 'help': helpScreen(); break;
-      case 'edit-pickup': { S.tapMode = 'pickup'; const p = myPos(); render(); if (p) centerOn([p.lat, p.lng], 16); break; }
-      case 'pick-dest': S.tapMode = 'dest'; S.tapNext = false; S.q = ''; lastKey = ''; render(); map.setZoom(14, { animate: false }); break;
+      case 'edit-pickup': case 'edit-dest': S.edit = a === 'edit-pickup' ? 'pickup' : 'dest'; S.tapMode = null; S.tapNext = false; S.q = ''; S.allPlaces = false; lastKey = ''; fitKey = ''; render(); break;
+      case 'use-gps': S.manualPos = null; S.edit = 'dest'; S.q = ''; S.searching = false; lastKey = ''; fitKey = ''; toast(t('pickupSet')); render(); if (!S.dest) centerOn([S.gpsPos.lat, S.gpsPos.lng], 15); tick(); break;
+      case 'on-map': {
+        S.tapMode = S.edit; S.tapNext = false; S.q = ''; S.searching = false; lastKey = ''; render();
+        const p = myPos(); if (p) centerOn([p.lat, p.lng], S.edit === 'pickup' ? 15 : 14); else map.setZoom(14, { animate: false });
+        break;
+      }
+      case 'open-search': { // panneau replié : ouvre la liste avec le clavier
+        if (S.tapMode) S.edit = S.tapMode;
+        S.tapMode = null; S.tapNext = false; S.sheetMin = false; S.q = ''; lastKey = ''; render();
+        const f = $('sheetBody').querySelector('[data-field=q]'); if (f) f.focus(); break;
+      }
       case 'all-places': S.allPlaces = !S.allPlaces; $('chips').innerHTML = chipsHtml(); break;
       case 'sheet-toggle': {
         if (swiped) { swiped = false; break; }
@@ -929,8 +982,8 @@ async function act(a, el) {
       }
       case 'set-mypos': S.tapMode = 'mypos'; render(); break;
       case 'tap-cancel': S.tapMode = null; S.tapNext = false; S.sheetMin = false; render(); break;
-      case 'place': { const p = PLACES.find(x => x.id === el.dataset.id); if (p) { S.dest = { lat: p.lat, lng: p.lng, label: placeName(p) }; S.q = ''; S.orderErr = ''; render(); } break; }
-      case 'clear-dest': S.dest = null; S.note = ''; S.orderErr = ''; fitKey = ''; render(); break;
+      case 'place': { const p = PLACES.find(x => x.id === el.dataset.id); if (p) { if (S.edit === 'pickup') setPickup(p, placeName(p)); else setDest(p, placeName(p)); } break; }
+      case 'clear-dest': S.edit = 'dest'; S.dest = null; S.note = ''; S.orderErr = ''; fitKey = ''; render(); break;
       case 'veh': S.vehicle = el.dataset.v; S.orderErr = ''; render(); break;
       case 'order': case 'retry': {
         const p = myPos();
@@ -955,7 +1008,9 @@ async function act(a, el) {
         const n = +el.dataset.n;
         await rpc('rate_ride', { p_ride: S.ride.id, p_stars: n || null });
         if (n) toast(t('thanks'));
-        S.ride = null; S.rideId = null; store.del('adeeg.ride'); S.dest = null; S.note = ''; fitKey = ''; render(); tick(); break;
+        S.ride = null; S.rideId = null; store.del('adeeg.ride'); S.dest = null; S.note = ''; S.edit = 'dest'; fitKey = '';
+        if (S.gpsPos && inDj(S.gpsPos)) S.manualPos = null; // course finie : on repart de la vraie position
+        render(); tick(); break;
       }
       case 'go-online': unlockAudio(); S.away = null; S.wantOnline = true; keepAwake(true); render(); tick(); break;
       case 'go-offline': S.away = null; store.del(BEAT); S.wantOnline = false; keepAwake(false); render(); tick(); break;

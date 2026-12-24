@@ -129,7 +129,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/leaflet.js"></script>
-<script src="lieux.js?v=3"></script>
+<script src="lieux.js?v=4"></script>
 <script>
 {
 const CFG = { url: 'https://nmqruewpjowcllhyvtai.supabase.co', key: 'sb_publishable_FK7p0nZcuD0poYUSVqm_pA_M6fFVA_-' };
@@ -363,8 +363,7 @@ function onMapTap(e) {
   const ll = { lat: e.latlng.lat, lng: e.latlng.lng };
   if (sel && sel.moving) { Object.assign(sel, ll, { moving: false, moved: true }); centerSel(); return; }
   // Le doigt est large : on prend le point le plus proche dans un rayon de 24 px
-  let best = null, bd = 24;
-  placeRows().forEach(p => { if (p.hidden) return; const d = pmap.latLngToContainerPoint([p.lat, p.lng]).distanceTo(e.containerPoint); if (d <= bd) { bd = d; best = p; } });
+  const best = window.lieuTouche(pmap, placeRows().filter(p => !p.hidden), e.containerPoint, 24);
   if (best) { selectPlace(best); return; }
   sel = { isNew: true, name: sel && sel.isNew ? sel.name : '', ...ll };
   centerSel();
@@ -400,27 +399,8 @@ function drawPlaces() {
   placeRows().forEach(p => { if (!p.hidden) L.circleMarker([p.lat, p.lng], { interactive: false, radius: 7, color: '#fff', weight: 2, fillColor: p.tag ? '#12a02b' : '#1f6fb2', fillOpacity: 1 }).addTo(dots); });
   drawLabels(); drawList();
 }
-// Noms sur la carte : on en affiche le plus possible sans qu'ils se chevauchent ; tous apparaissent en zoomant
-const ruler = document.createElement('canvas').getContext('2d');
 function drawLabels() {
-  if (!pmap) return;
-  labels.clearLayers();
-  ruler.font = '700 12px Inter, system-ui, sans-serif';
-  const size = pmap.getSize(), used = [], seen = [];
-  placeRows().forEach(p => { if (p.hidden) return; const c = pmap.latLngToContainerPoint([p.lat, p.lng]); if (c.x > 0 && c.y > 0 && c.x < size.x && c.y < size.y) { seen.push({ p, c }); used.push([c.x - 6, c.y - 6, c.x + 6, c.y + 6]); } });
-  const on = x => !!(sel && sel.key === x.p.key);
-  seen.sort((a, b) => on(b) - on(a) || b.p.top - a.p.top);
-  let missing = 0;
-  seen.forEach(x => {
-    const w = ruler.measureText(x.p.name).width + 4, { x: cx, y: cy } = x.c;
-    const g = on(x) ? 14 : 10;
-    const spots = [['right', cx + g, cy - 8], ['left', cx - g - w, cy - 8], ['top', cx - w / 2, cy - g - 15], ['bottom', cx - w / 2, cy + g - 1]];
-    const free = spots.find(([, l, t]) => l >= 0 && l + w <= size.x && t >= 0 && t + 16 <= size.y && !used.some(u => l < u[2] && l + w > u[0] && t < u[3] && t + 16 > u[1])) || (on(x) ? spots[2] : null);
-    if (!free) { missing++; return; }
-    used.push([free[1], free[2], free[1] + w, free[2] + 16]);
-    L.marker([x.p.lat, x.p.lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'plab', html: esc(x.p.name), iconSize: [w, 16], iconAnchor: [cx - free[1], cy - free[2]] }) }).addTo(labels);
-  });
-  $('pnote').hidden = !missing;
+  if (pmap) $('pnote').hidden = !window.nomsSurCarte(pmap, labels, placeRows().filter(p => !p.hidden), { on: sel ? sel.key : null });
 }
 function drawList() {
   const q = plain($('pfind').value), rows = placeRows().sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));

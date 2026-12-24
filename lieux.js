@@ -120,3 +120,35 @@ window.fusionLieux = function (list) {
   list.forEach(x => { if (!x.base && !x.hidden) out.push({ id: x.id, fr: x.name, lat: x.lat, lng: x.lng }); });
   return out;
 };
+
+// Écrit les noms à côté des points, sans qu'ils se chevauchent ; en zoomant, tous apparaissent.
+// rows : [{ key, name, lat, lng, top }] ; opt : on = lieu choisi, haut / bas = bandes cachées de la carte, eviter = points à laisser libres
+window.nomsSurCarte = function (map, layer, rows, opt) {
+  opt = opt || {};
+  layer.clearLayers();
+  const ruler = window.nomsSurCarte.ruler || (window.nomsSurCarte.ruler = document.createElement('canvas').getContext('2d'));
+  ruler.font = '700 12px Inter, system-ui, sans-serif';
+  const size = map.getSize(), y0 = opt.haut || 0, y1 = size.y - (opt.bas || 0), used = [], seen = [];
+  const at = p => map.latLngToContainerPoint([p.lat, p.lng]);
+  (opt.eviter || []).forEach(p => { const c = at(p); used.push([c.x - 16, c.y - 16, c.x + 16, c.y + 16]); });
+  rows.forEach(p => { const c = at(p); if (c.x > 0 && c.x < size.x && c.y > y0 && c.y < y1) { seen.push({ p, c }); used.push([c.x - 6, c.y - 6, c.x + 6, c.y + 6]); } });
+  const on = x => opt.on != null && x.p.key === opt.on;
+  seen.sort((a, b) => on(b) - on(a) || !!b.p.top - !!a.p.top);
+  let missing = 0;
+  seen.forEach(x => {
+    const w = ruler.measureText(x.p.name).width + 4, cx = x.c.x, cy = x.c.y, g = on(x) ? 14 : 10;
+    const spots = [[cx + g, cy - 8], [cx - g - w, cy - 8], [cx - w / 2, cy - g - 15], [cx - w / 2, cy + g - 1]];
+    const free = spots.find(([l, t]) => l >= 0 && l + w <= size.x && t >= y0 && t + 16 <= y1 && !used.some(u => l < u[2] && l + w > u[0] && t < u[3] && t + 16 > u[1])) || (on(x) ? spots[2] : null);
+    if (!free) { missing++; return; }
+    used.push([free[0], free[1], free[0] + w, free[1] + 16]);
+    const el = document.createElement('span'); el.textContent = x.p.name;
+    L.marker([x.p.lat, x.p.lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'plab', html: el, iconSize: [w, 16], iconAnchor: [cx - free[0], cy - free[1]] }) }).addTo(layer);
+  });
+  return missing;
+};
+// Le doigt est large : lieu le plus proche du point touché, dans un rayon en pixels
+window.lieuTouche = function (map, rows, point, rayon) {
+  let best = null, bd = rayon;
+  rows.forEach(p => { const d = map.latLngToContainerPoint([p.lat, p.lng]).distanceTo(point); if (d <= bd) { bd = d; best = p; } });
+  return best;
+};

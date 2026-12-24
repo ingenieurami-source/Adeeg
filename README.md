@@ -9,6 +9,7 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 - `supabase/schema.sql` : la base de données et toute la logique des courses
 - `vendor/` : Leaflet 1.9.4 (carte), servi depuis le site lui-même
 - `lieux.js` : quartiers et lieux de la recherche (nom, position, autres orthographes dans `alt`, `top: 1` pour ceux affichés d'office). Après une modification, augmenter le numéro `lieux.js?v=…` dans `index.html` et `admin.html`
+- Le passager choisit son départ et son arrivée de trois façons : recherche, point bleu d'un quartier sur la carte, ou endroit exact touché (`S.edit` et `S.tapMode` dans `index.html`)
 - Tout se change aussi sans toucher au code : espace administrateur, section « Quartiers et lieux » (ajouter, renommer, déplacer, supprimer). Les changements vont dans `app.places` et passent par-dessus `lieux.js` (`fusionLieux`). Rien n'est effacé : `removed_at` et `hidden` retirent un lieu de la recherche
 
 ## Fonctionnement
