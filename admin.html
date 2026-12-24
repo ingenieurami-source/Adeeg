@@ -311,6 +311,7 @@ function driverCard(d) {
     <dt>Code</dt><dd>${esc(d.code)}</dd>
     <dt>Inscrit</dt><dd>${esc(when(d.created_at))}</dd>
     <dt>Dernière position</dt><dd>${esc(ago(d.pos_at))}</dd>
+    <dt>Sonnerie</dt><dd>${d.push ? 'Activée' : 'Pas activée'}</dd>
     <dt>Courses</dt><dd>${esc(d.rides)}${d.rating ? ' · ★ ' + esc(d.rating) : ''}</dd>
     <dt>Tarif</dt><dd>${esc(fdj(d.fee))} par jour avec course</dd>
     <dt>Mois gratuit</dt><dd>${esc(freeText(d))}</dd>

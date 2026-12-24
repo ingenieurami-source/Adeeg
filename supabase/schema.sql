@@ -106,6 +106,32 @@ create table app.places (
 );
 create unique index places_base_actif on app.places(base) where removed_at is null and base is not null;
 alter table app.places enable row level security;
+-- Notifications : adresse d'envoi donnée par le navigateur du chauffeur (aucune donnée personnelle dans les envois)
+create table app.push_subs (
+  account_id uuid primary key references app.accounts(id),
+  endpoint text not null check (length(endpoint) < 1000 and endpoint ~
+    '^https://(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)/'),
+  active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create table app.push_queue (
+  id bigint generated always as identity primary key,
+  account_id uuid not null references app.accounts(id),
+  kind text not null check (kind in ('offer','cancel','asleep','test')),
+  created_at timestamptz not null default now(),
+  sent_at timestamptz,
+  http_status int
+);
+create index push_queue_a_envoyer on app.push_queue(created_at) where sent_at is null;
+-- Clé d'envoi créée par la fonction « sonner » à son premier appel ; elle ne quitte jamais le serveur
+create table app.push_keys (
+  id int primary key default 1 check (id = 1),
+  public_key text not null,
+  private_jwk jsonb not null
+);
+alter table app.push_subs enable row level security;
+alter table app.push_queue enable row level security;
+alter table app.push_keys enable row level security;
 alter table app.accounts enable row level security;
 alter table app.drivers enable row level security;
 alter table app.rides enable row level security;
@@ -222,6 +248,45 @@ begin
 end $$;
 
 -- Propose la course au chauffeur libre le plus proche du passager (15 secondes pour répondre)
+-- Délais : temps pour accepter une course ; durée pendant laquelle un chauffeur reste en ligne sans ouvrir Adeeg
+create or replace function app.offer_time() returns interval language sql immutable as $$ select interval '40 seconds' $$;
+create or replace function app.away_time(p_account uuid)
+returns interval language sql stable security definer set search_path = app, pg_temp as $$
+  select case when exists (select 1 from app.push_subs where account_id = p_account and active)
+    then interval '60 minutes' else interval '45 seconds' end
+$$;
+create or replace function app.reachable(d app.drivers)
+returns boolean language sql stable security definer set search_path = app, pg_temp as $$
+  select d.status = 'approved' and d.online and coalesce(d.pos_at > now() - app.away_time(d.account_id), false)
+$$;
+
+-- Fait sonner le téléphone du chauffeur. Un problème d'envoi ne doit jamais bloquer une course.
+create or replace function app.notify_driver(p_account uuid, p_kind text)
+returns void language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  if not exists (select 1 from app.push_subs where account_id = p_account and active) then return; end if;
+  insert into app.push_queue(account_id, kind) values (p_account, p_kind);
+  if exists (select 1 from pg_extension where extname = 'pg_net') then
+    execute 'select net.http_post(url := $1, body := ''{}''::jsonb, timeout_milliseconds := 8000)'
+      using 'https://nmqruewpjowcllhyvtai.supabase.co/functions/v1/sonner';
+  end if;
+exception when others then
+  raise warning 'notify_driver: %', sqlerrm;
+end $$;
+
+create or replace function app.ride_alerts()
+returns trigger language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  if new.status = 'offered' and new.offered_to is not null
+     and (tg_op = 'INSERT' or old.status <> 'offered' or old.offered_to is distinct from new.offered_to) then
+    perform app.notify_driver(new.offered_to, 'offer');
+  elsif tg_op = 'UPDATE' and new.status = 'cancelled' and old.status in ('accepted','arrived') and new.driver_id is not null then
+    perform app.notify_driver(new.driver_id, 'cancel');
+  end if;
+  return null;
+end $$;
+create trigger ride_alerts after insert or update on app.rides for each row execute function app.ride_alerts();
+
 create or replace function app.assign(p_ride uuid)
 returns void language plpgsql security definer set search_path = app, pg_temp as $$
 declare r app.rides; v_driver uuid;
@@ -231,8 +296,7 @@ begin
   if not found or r.status not in ('searching','offered') then return; end if;
   if r.status = 'offered' and r.offer_expires_at > now() then return; end if;
   select d.account_id into v_driver from app.drivers d
-  where d.status = 'approved' and d.online and d.vehicle = r.vehicle
-    and d.pos_at > now() - interval '45 seconds'
+  where app.reachable(d) and d.vehicle = r.vehicle
     and d.account_id <> r.passenger_id
     and not (d.account_id = any(r.declined))
     and (d.vehicle = 'taxi' or app.in_balbala(d.lat, d.lng))
@@ -248,7 +312,7 @@ begin
     where id = r.id;
   else
     update app.rides set status = 'offered', offered_to = v_driver,
-      offer_expires_at = now() + interval '15 seconds', updated_at = now()
+      offer_expires_at = now() + app.offer_time(), updated_at = now()
     where id = r.id;
   end if;
 end $$;
@@ -263,8 +327,11 @@ begin
   if not pg_try_advisory_xact_lock(4243) then return; end if;
   perform pg_advisory_xact_lock(4242);
   update app.meta set last_run = now() where id = 1;
-  update app.drivers set online = false
-  where online and (pos_at is null or pos_at < now() - interval '2 minutes');
+  for r in update app.drivers set online = false
+    where online and (pos_at is null or pos_at < now() - greatest(app.away_time(account_id), interval '2 minutes'))
+    returning account_id loop
+    perform app.notify_driver(r.account_id, 'asleep');
+  end loop;
   for r in select id, offered_to from app.rides where status = 'offered' and offer_expires_at < now() loop
     update app.rides set declined = array_append(declined, r.offered_to), offered_to = null,
       offer_expires_at = null, status = 'searching', updated_at = now()
@@ -354,12 +421,11 @@ begin
   end if;
   if p_lat is not null and p_lng is not null and app.in_dj(p_lat, p_lng) then
     select coalesce(jsonb_agg(jsonb_build_object('v', s.vehicle, 'lat', round(s.lat::numeric, 3),
-             'lng', round(s.lng::numeric, 3), 'km', round(s.k::numeric, 1)) order by s.k), '[]'::jsonb)
+             'lng', round(s.lng::numeric, 3), 'km', round(s.k::numeric, 1), 'old', s.old) order by s.old, s.k), '[]'::jsonb)
     into v_near
-    from (select d.vehicle, d.lat, d.lng, app.km(d.lat, d.lng, p_lat, p_lng) as k
+    from (select d.vehicle, d.lat, d.lng, app.km(d.lat, d.lng, p_lat, p_lng) as k, d.pos_at < now() - interval '2 minutes' as old
           from app.drivers d
-          where d.status = 'approved' and d.online and d.pos_at > now() - interval '45 seconds'
-            and d.account_id <> a.id
+          where app.reachable(d) and d.account_id <> a.id
             and (d.vehicle = 'taxi' or app.in_balbala(d.lat, d.lng))
           order by 4 limit 20) s
     where s.k <= 8;
@@ -439,7 +505,7 @@ begin
 end $$;
 
 create or replace function public.driver_poll(p_token text, p_lat float8 default null, p_lng float8 default null,
-  p_online boolean default false)
+  p_online boolean default null) -- null : garde l'état actuel
 returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare a app.accounts; d app.drivers; o app.rides; r app.rides; v_offer jsonb; v_today jsonb; v_due int;
   v_t0 timestamptz := app.today_start();
@@ -449,12 +515,12 @@ begin
   if not found then raise exception 'NOT_DRIVER'; end if;
   if p_lat is not null and p_lng is not null and app.in_dj(p_lat, p_lng) then
     update app.drivers set lat = p_lat, lng = p_lng, pos_at = now(),
-      online = coalesce(p_online, false) and status = 'approved'
+      online = coalesce(p_online, online) and status = 'approved'
     where account_id = a.id;
   else
     update app.drivers set
-      online = coalesce(p_online, false) and status = 'approved'
-               and coalesce(pos_at > now() - interval '45 seconds', false)
+      online = coalesce(p_online, online) and status = 'approved'
+               and coalesce(pos_at > now() - app.away_time(account_id), false)
     where account_id = a.id;
   end if;
   perform app.housekeep();
@@ -474,7 +540,7 @@ begin
   select coalesce(sum(amount), 0) - d.fees_paid into v_due from app.daily_fees where driver_id = a.id;
   return jsonb_build_object('me', app.me_json(a), 'online', d.online, 'offer', v_offer,
     'ride', case when r.id is null then null else app.ride_json(r, a.id) end,
-    'today', v_today, 'due', v_due);
+    'today', v_today, 'due', v_due, 'push', exists (select 1 from app.push_subs where account_id = a.id and active));
 end $$;
 
 create or replace function public.respond_offer(p_token text, p_ride uuid, p_accept boolean)
@@ -534,6 +600,87 @@ begin
   return app.ride_json(r, a.id);
 end $$;
 
+-- ---------- Notifications ----------
+create or replace function public.push_key(p_token text default null)
+returns text language sql stable security definer set search_path = app, pg_temp as $$
+  select public_key from app.push_keys where id = 1
+$$;
+
+create or replace function public.save_push(p_token text, p_endpoint text)
+returns void language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts;
+begin
+  a := app.auth(p_token);
+  if a.role <> 'driver' then raise exception 'NOT_DRIVER'; end if;
+  if p_endpoint is null then
+    update app.push_subs set active = false, updated_at = now() where account_id = a.id;
+    return;
+  end if;
+  update app.push_subs set active = false, updated_at = now() where endpoint = p_endpoint and account_id <> a.id;
+  insert into app.push_subs(account_id, endpoint) values (a.id, p_endpoint)
+  on conflict (account_id) do update set endpoint = excluded.endpoint, active = true, updated_at = now();
+exception when check_violation then raise exception 'BAD_INPUT';
+end $$;
+
+-- Ce que la notification doit dire, demandé par le téléphone quand il sonne
+create or replace function public.driver_alert(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = app, pg_temp as $$
+declare a app.accounts; d app.drivers; o app.rides;
+begin
+  select * into a from app.accounts where token_hash = sha256(convert_to(coalesce(p_token, ''), 'UTF8'));
+  if not found then raise exception 'AUTH'; end if;
+  select * into d from app.drivers where account_id = a.id;
+  select * into o from app.rides where offered_to = a.id and status = 'offered' and offer_expires_at > now() order by created_at limit 1;
+  if o.id is not null then
+    return app.ride_json(o, a.id) || jsonb_build_object('kind', 'offer', 'pickup_km',
+      round(app.km(d.lat, d.lng, o.pickup_lat, o.pickup_lng)::numeric, 1));
+  end if;
+  if exists (select 1 from app.rides where driver_id = a.id and status = 'cancelled' and updated_at > now() - interval '90 seconds') then
+    return jsonb_build_object('kind', 'cancel');
+  end if;
+  return jsonb_build_object('kind', coalesce((select q.kind from app.push_queue q where q.account_id = a.id
+    and q.kind in ('asleep','test') and q.created_at > now() - interval '90 seconds' order by q.id desc limit 1), 'none'));
+end $$;
+
+create or replace function public.test_push(p_token text)
+returns boolean language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts;
+begin
+  a := app.auth(p_token);
+  if (select count(*) from app.push_queue where account_id = a.id and kind = 'test' and created_at > now() - interval '10 minutes') >= 10
+    then raise exception 'RATE_LIMIT'; end if;
+  perform app.notify_driver(a.id, 'test');
+  return exists (select 1 from app.push_subs where account_id = a.id and active);
+end $$;
+
+-- Réservées à la fonction d'envoi « sonner »
+create or replace function public.push_take()
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare v_jobs jsonb;
+begin
+  if not exists (select 1 from app.push_keys) then return jsonb_build_object('key', null, 'jobs', '[]'::jsonb); end if;
+  with t as (
+    update app.push_queue set sent_at = now()
+    where sent_at is null and created_at > now() - interval '60 seconds' returning id, account_id
+  ) select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'endpoint', s.endpoint)), '[]'::jsonb) into v_jobs
+    from t join app.push_subs s on s.account_id = t.account_id and s.active;
+  return jsonb_build_object('key', (select jsonb_build_object('public', public_key, 'private', private_jwk) from app.push_keys), 'jobs', v_jobs);
+end $$;
+
+create or replace function public.push_set_key(p_public text, p_private jsonb)
+returns void language sql security definer set search_path = app, pg_temp as $$
+  insert into app.push_keys(public_key, private_jwk) values (p_public, p_private) on conflict (id) do nothing
+$$;
+
+create or replace function public.push_done(p_id bigint, p_status int)
+returns void language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  update app.push_queue set http_status = p_status where id = p_id;
+  if p_status in (404, 410) then -- abonnement périmé : ce chauffeur n'est plus joignable hors de l'écran
+    update app.push_subs set active = false, updated_at = now() where account_id = (select account_id from app.push_queue where id = p_id);
+  end if;
+end $$;
+
 create or replace function public.my_rides(p_token text)
 returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare a app.accounts;
@@ -576,7 +723,7 @@ begin
     'drivers', coalesce((select jsonb_agg(x order by x->>'created_at' desc) from (
         select jsonb_build_object('id', d.account_id, 'name', ac.name, 'phone', ac.phone, 'code', ac.code,
           'vehicle', d.vehicle, 'plate', d.plate, 'model', d.model, 'status', d.status, 'online', d.online,
-          'pos_at', d.pos_at,
+          'pos_at', d.pos_at, 'push', exists (select 1 from app.push_subs u where u.account_id = d.account_id and u.active),
           'rating', case when d.rating_count > 0 then round(d.rating_sum::numeric / d.rating_count, 1) end,
           'rides', (select count(*) from app.rides z where z.driver_id = d.account_id and z.status = 'completed'),
           'fee', app.fee(d.vehicle), 'free_until', d.free_until,
@@ -793,6 +940,20 @@ grant execute on function public.admin_set_password(text, text, text) to anon, a
 grant execute on function public.admin_security(text) to anon, authenticated;
 grant execute on function public.admin_logout(text, boolean) to anon, authenticated;
 revoke all on all functions in schema app from public, anon, authenticated;
+revoke all on function public.push_key(text) from public;
+revoke all on function public.save_push(text, text) from public;
+revoke all on function public.driver_alert(text) from public;
+revoke all on function public.test_push(text) from public;
+grant execute on function public.push_key(text) to anon, authenticated;
+grant execute on function public.save_push(text, text) to anon, authenticated;
+grant execute on function public.driver_alert(text) to anon, authenticated;
+grant execute on function public.test_push(text) to anon, authenticated;
+revoke all on function public.push_take() from public, anon, authenticated;
+revoke all on function public.push_set_key(text, jsonb) from public, anon, authenticated;
+revoke all on function public.push_done(bigint, int) from public, anon, authenticated;
+grant execute on function public.push_take() to service_role;
+grant execute on function public.push_set_key(text, jsonb) to service_role;
+grant execute on function public.push_done(bigint, int) to service_role;
 revoke all on function public.list_places(text) from public;
 revoke all on function public.admin_add_place(text, text, float8, float8) from public;
 revoke all on function public.admin_save_place(text, uuid, text, text, float8, float8, boolean) from public;

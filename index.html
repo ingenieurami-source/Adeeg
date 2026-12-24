@@ -178,6 +178,8 @@ label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 .menu a,.menu button{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:16px 2px;font-size:17px;font-weight:500;color:var(--ink);text-decoration:none}
 .alert{border:2px solid #e0a100;background:light-dark(#fff6da,#3a2f0c);border-radius:14px;padding:11px 14px;margin:10px 0;font-size:15px;line-height:1.4}
 .alert b{display:block;font-size:16px}
+.alert.green{border-color:#12a02b;background:light-dark(#e9f8ec,#12351b)}
+.alert button{margin-top:10px;min-height:44px;border:1px solid currentColor;border-radius:12px;background:none;color:inherit;padding:0 16px;font-weight:600;font-size:15px}
 .alert.red{border-color:#c62828;background:light-dark(#fdecec,#421818)}
 .fee{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:16px;font-size:14px}
 .fee b{display:block;font-size:15px;margin-bottom:2px}
@@ -247,12 +249,12 @@ const T = {
     outside: 'Votre position semble hors de Djibouti. Choisissez votre quartier de départ.',
     setPickup: 'Touchez votre départ : un quartier (point bleu) ou l’endroit exact.', setMyPos: 'Touchez la carte là où se trouve votre véhicule.', cancelShort: 'Annuler',
     pickupSet: 'Départ mis à jour', useGps: 'Utiliser mon GPS',
-    online: '{n} en ligne · ~{m} min', noneOnline: 'Aucun en ligne pour l’instant',
+    online: '{n} en ligne · ~{m} min', onlineNo: '{n} en ligne', noneOnline: 'Aucun en ligne pour l’instant',
     bajZone: 'Seulement à l’intérieur de Balbala', bajDriver: 'Les bajaaj circulent uniquement à Balbala : Adeeg ne vous propose que des courses à l’intérieur de Balbala.', bajOut: 'Vous êtes hors de Balbala. Revenez dans la zone verte pour recevoir des courses.', e_BAJAAJ_ZONE: 'Les bajaaj circulent uniquement à Balbala. Choisissez un taxi.',
     notePh: 'Repère pour le chauffeur (facultatif)', cash: 'Paiement en espèces au chauffeur',
     order: 'Commander · {p}', ordering: 'Envoi…',
     searching: 'Recherche du chauffeur le plus proche…', offeredTo: 'Course proposée à un chauffeur · {s} s',
-    searchingSub: 'Chaque chauffeur a 15 secondes pour accepter.', cancelRide: 'Annuler la course', confirmCancel: 'Oui, annuler', keep: 'Non, garder',
+    searchingSub: 'Chaque chauffeur a 40 secondes pour accepter.', cancelRide: 'Annuler la course', confirmCancel: 'Oui, annuler', keep: 'Non, garder',
     coming: '{n} arrive', eta: 'Arrive dans ~{m} min', etaNow: 'Tout près', call: 'Appeler', whatsapp: 'WhatsApp',
     arrivedP: 'Votre chauffeur est là !', arrivedSub: 'Repérez la plaque ci-dessous.',
     inProgress: 'Course en cours', toDest: 'Vers {d}', payReminder: 'À payer en espèces : {p}',
@@ -263,13 +265,16 @@ const T = {
     found: 'Chauffeur trouvé !',
     history: 'Mes courses', noHistory: 'Aucune course pour l’instant.', st_completed: 'Terminée', st_cancelled: 'Annulée', st_no_driver: 'Sans chauffeur',
     menuProfile: 'Changer de profil', menuLang: 'English', menuHelp: 'Comment ça marche', menuCode: 'Code du compte', close: 'Fermer',
-    help: 'Le passager choisit sa destination et voit le prix avant de commander. Le prix se calcule depuis sa position. La course est proposée au chauffeur libre le plus proche, qui a 15 secondes pour accepter ; sinon elle passe au suivant. Les bajaaj circulent uniquement à Balbala : ailleurs, l’app propose un taxi. Pendant ce pilote, le passager paie en espèces et le chauffeur garde tout le prix de la course.',
+    help: 'Le passager choisit sa destination et voit le prix avant de commander. Le prix se calcule depuis sa position. La course est proposée au chauffeur libre le plus proche, qui a 40 secondes pour accepter ; sinon elle passe au suivant. Les bajaaj circulent uniquement à Balbala : ailleurs, l’app propose un taxi. Pendant ce pilote, le passager paie en espèces et le chauffeur garde tout le prix de la course.',
     feeTitle: 'Combien paie le chauffeur ?', feeRule: 'Aucune commission sur vos courses. Les 30 premiers jours sont gratuits. Ensuite : 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj, seulement les jours où vous terminez au moins une course.',
     pending: 'Compte en attente de validation', pendingSub: 'L’équipe Adeeg doit vérifier votre véhicule avant votre première course. Donnez-lui ce code :',
     suspended: 'Compte suspendu', suspendedSub: 'Contactez l’équipe Adeeg.',
     isOnline: 'En ligne', isOffline: 'Hors ligne', goOnline: 'Passer en ligne', goOffline: 'Passer hors ligne',
     keepOpen: 'Gardez Adeeg ouvert à l’écran pour recevoir les courses.',
     stayTitle: 'Laissez cette page à l’écran', stay: 'Si vous ouvrez une autre application ou éteignez l’écran, vous passez hors ligne et ne recevez plus de courses.',
+    ringTitle: 'Votre téléphone sonnera à chaque course', ring: 'Vous pouvez éteindre l’écran ou ouvrir une autre application. Ouvrez Adeeg au moins une fois par heure pour rester en ligne.', ringTest: 'Essayer la sonnerie', ringSent: 'Éteignez l’écran maintenant : ça va sonner dans quelques secondes', ringFail: 'La sonnerie n’est pas prête. Passez hors ligne, puis en ligne.',
+    ringAsk: 'Pour recevoir des courses même écran éteint, autorisez les notifications.', ringOn: 'Activer la sonnerie', ringErr: 'La sonnerie n’a pas pu être activée. Réessayez, ou envoyez une capture de ce message : {e}',
+    ringDenied: 'Les notifications sont bloquées. Dans Chrome, touchez le symbole à gauche de l’adresse, puis Autorisations, Notifications, Autoriser.', ringIos: 'Sur iPhone : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite Adeeg depuis cette icône pour que votre téléphone sonne.',
     awayTitle: 'Vous étiez hors ligne pendant {n} min', awayBack: 'Adeeg n’était plus à l’écran. Vous êtes de nouveau en ligne.',
     closedTitle: 'Vous êtes hors ligne', closed: 'Adeeg a été fermé il y a {n} min. Appuyez sur « Passer en ligne » pour recevoir des courses.', needPos: 'Votre position est nécessaire pour recevoir des courses.',
     today: 'Aujourd’hui', rides: 'courses', earned: 'encaissé', feeToday: 'tarif du jour', free: 'Gratuit', freeUntil: 'Gratuit jusqu’au {d}. Ensuite {p} par jour avec course.', due: 'À verser à Adeeg : {p}',
@@ -305,12 +310,12 @@ const T = {
     outside: 'Your location seems outside Djibouti. Choose your pickup neighbourhood.',
     setPickup: 'Tap your pickup: a neighbourhood (blue dot) or the exact spot.', setMyPos: 'Tap the map where your vehicle is.', cancelShort: 'Cancel',
     pickupSet: 'Pickup updated', useGps: 'Use my GPS',
-    online: '{n} online · ~{m} min', noneOnline: 'None online right now',
+    online: '{n} online · ~{m} min', onlineNo: '{n} online', noneOnline: 'None online right now',
     bajZone: 'Only within Balbala', bajDriver: 'Bajaaj may only drive in Balbala: Adeeg only offers you rides within Balbala.', bajOut: 'You are outside Balbala. Go back to the green area to receive rides.', e_BAJAAJ_ZONE: 'Bajaaj may only drive in Balbala. Choose a taxi.',
     notePh: 'Landmark for the driver (optional)', cash: 'Pay the driver in cash',
     order: 'Order · {p}', ordering: 'Sending…',
     searching: 'Finding the nearest driver…', offeredTo: 'Ride offered to a driver · {s} s',
-    searchingSub: 'Each driver has 15 seconds to accept.', cancelRide: 'Cancel ride', confirmCancel: 'Yes, cancel', keep: 'No, keep it',
+    searchingSub: 'Each driver has 40 seconds to accept.', cancelRide: 'Cancel ride', confirmCancel: 'Yes, cancel', keep: 'No, keep it',
     coming: '{n} is on the way', eta: 'Arriving in ~{m} min', etaNow: 'Very close', call: 'Call', whatsapp: 'WhatsApp',
     arrivedP: 'Your driver is here!', arrivedSub: 'Look for the plate below.',
     inProgress: 'Ride in progress', toDest: 'To {d}', payReminder: 'Pay in cash: {p}',
@@ -321,13 +326,16 @@ const T = {
     found: 'Driver found!',
     history: 'My rides', noHistory: 'No rides yet.', st_completed: 'Completed', st_cancelled: 'Cancelled', st_no_driver: 'No driver',
     menuProfile: 'Switch profile', menuLang: 'Français', menuHelp: 'How it works', menuCode: 'Account code', close: 'Close',
-    help: 'The passenger picks a destination and sees the price before ordering. The price is measured from the passenger’s location. The ride goes to the nearest free driver, who has 15 seconds to accept; otherwise it moves to the next one. Bajaaj may only drive in Balbala: elsewhere the app offers a taxi. During this pilot the passenger pays in cash and the driver keeps the full fare.',
+    help: 'The passenger picks a destination and sees the price before ordering. The price is measured from the passenger’s location. The ride goes to the nearest free driver, who has 40 seconds to accept; otherwise it moves to the next one. Bajaaj may only drive in Balbala: elsewhere the app offers a taxi. During this pilot the passenger pays in cash and the driver keeps the full fare.',
     feeTitle: 'What does the driver pay?', feeRule: 'No commission on your rides. The first 30 days are free. After that: 200 FDJ a day for a taxi, 100 FDJ for a bajaaj, only on days when you complete at least one ride.',
     pending: 'Account awaiting approval', pendingSub: 'The Adeeg team must check your vehicle before your first ride. Give them this code:',
     suspended: 'Account suspended', suspendedSub: 'Please contact the Adeeg team.',
     isOnline: 'Online', isOffline: 'Offline', goOnline: 'Go online', goOffline: 'Go offline',
     keepOpen: 'Keep Adeeg open on screen to receive rides.',
     stayTitle: 'Keep this page on screen', stay: 'If you open another app or turn the screen off, you go offline and stop receiving rides.',
+    ringTitle: 'Your phone will ring for every ride', ring: 'You can turn the screen off or open another app. Open Adeeg at least once an hour to stay online.', ringTest: 'Try the ringtone', ringSent: 'Turn the screen off now: it will ring in a few seconds', ringFail: 'The ringtone is not ready. Go offline, then online again.',
+    ringAsk: 'To receive rides even with the screen off, allow notifications.', ringOn: 'Turn on the ringtone', ringErr: 'The ringtone could not be turned on. Try again, or send a screenshot of this message: {e}',
+    ringDenied: 'Notifications are blocked. In Chrome, tap the symbol left of the address, then Permissions, Notifications, Allow.', ringIos: 'On iPhone: tap Share, then “Add to Home Screen”. Then open Adeeg from that icon so your phone can ring.',
     awayTitle: 'You were offline for {n} min', awayBack: 'Adeeg was no longer on screen. You are online again.',
     closedTitle: 'You are offline', closed: 'Adeeg was closed {n} min ago. Tap “Go online” to receive rides.', needPos: 'Your location is needed to receive rides.',
     today: 'Today', rides: 'rides', earned: 'earned', feeToday: 'today’s fee', free: 'Free', freeUntil: 'Free until {d}. Then {p} per day with a ride.', due: 'To pay to Adeeg: {p}',
@@ -409,7 +417,7 @@ const S = {
   gps: 'pending', gpsPos: null, manualPos: null, tapMode: null, tapNext: false, centered: false, sheetMin: false, searching: false, stage: '', allPlaces: false,
   dest: null, vehicle: 'taxi', note: '', q: '', edit: 'dest', askedPickup: false, // edit : ce que la recherche et la carte remplissent (dest ou pickup)
   ride: null, rideId: store.get('adeeg.ride'), nearby: [], confirmCancel: false, ordering: false,
-  wantOnline: false, online: false, away: null, awayUntil: 0, offer: null, offerDeadline: 0, dride: null, today: null, due: 0, lastDone: null,
+  wantOnline: false, online: false, away: null, awayUntil: 0, push: '', pushErr: '', offer: null, offerDeadline: 0, offerTotal: 40, // push : on, ask, denied, ios, no dride: null, today: null, due: 0, lastDone: null,
   net: true, regRole: null, orderErr: '', screen: null
 };
 function getToken() {
@@ -543,7 +551,7 @@ function drawMap() {
       return;
     }
     const shown = S.dest ? S.nearby.filter(n => n.v === S.vehicle) : S.nearby;
-    shown.forEach(n => add([n.lat, n.lng], vehIcon(n.v)));
+    shown.filter(n => !n.old).forEach(n => add([n.lat, n.lng], vehIcon(n.v)));
     if (me) add([me.lat, me.lng], me.manual ? ICON.pick : ICON.me);
     if (S.dest) {
       add([S.dest.lat, S.dest.lng], ICON.dest);
@@ -676,11 +684,12 @@ function findPlaces(text) {
 }
 async function loadPlaces() {
   const add = list => { PLACES.splice(0, PLACES.length, ...window.fusionLieux(list)); const c = $('chips'); if (c) c.innerHTML = chipsHtml(); };
-  try { const list = await rpc('list_places'); store.set('adeeg.places', JSON.stringify(list)); add(list); }
+  try { const list = await rpc('list_places'); store.set('adeeg.places', JSON.stringify(list)); add(list); if (S.push === 'on') enablePush(false); }
   catch (e) { try { add(JSON.parse(store.get('adeeg.places') || '[]')); } catch (e2) {} }
 }
 function avail(v) {
   const list = S.nearby.filter(n => n.v === v);
+  if (list.length && list[0].old) return t('onlineNo', { n: list.length }); // position trop ancienne pour annoncer un délai
   return list.length ? t('online', { n: list.length, m: etaMin(list[0].km) }) : t('noneOnline');
 }
 function viewPassenger() {
@@ -739,6 +748,12 @@ function viewPassenger() {
     <button class="cta" data-act="order" id="orderBtn" ${!p || S.ordering ? 'disabled' : ''}>${esc(S.ordering ? t('ordering') : t('order', { p: k != null ? fdj(price(S.vehicle, k)) : '' }))}</button>
     <div class="err" id="orderErr">${esc(S.orderErr || '')}</div>` };
 }
+// Le téléphone sonnera-t-il hors de l'écran ? Sinon, dire au chauffeur quoi faire
+function ringBox() {
+  if (S.push === 'on') return `<div class="alert green"><b>${esc(t('ringTitle'))}</b>${esc(t('ring'))}<br><button data-act="ring-test">${esc(t('ringTest'))}</button></div>`;
+  const how = S.push === 'denied' ? t('ringDenied') : S.push === 'ios' ? t('ringIos') : S.push === 'ask' ? t('ringAsk') : S.push === 'err' ? t('ringErr', { e: S.pushErr }) : '';
+  return `<div class="alert"><b>${esc(t('stayTitle'))}</b>${esc(t('stay'))}${how ? `<br><br>${esc(how)}` : ''}${['ask', 'denied', 'err'].includes(S.push) ? `<br><button data-act="ring-on">${esc(t('ringOn'))}</button>` : ''}</div>`;
+}
 function viewDriver() {
   const me = S.me || {}, d = me.driver || {};
   if (S.offer) {
@@ -781,10 +796,10 @@ function viewDriver() {
   const isFree = d.free_until && djToday() <= d.free_until;
   const on = S.wantOnline;
   const baj = d.vehicle === 'bajaaj', out = baj && !!myPos() && !inBalbala(myPos());
-  return { key: 'didle:' + lang + ':' + baj + ':' + out + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + td.fee + ':' + S.due + ':' + isFree + ':' + S.away, html: `
+  return { key: 'didle:' + lang + ':' + baj + ':' + out + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + td.fee + ':' + S.due + ':' + isFree + ':' + S.away + ':' + S.push, html: `
     <h2><span class="led${S.online ? ' on' : ''}"></span>${esc(S.online ? t('isOnline') : t('isOffline'))}</h2>
     ${S.away ? `<div class="alert red" role="alert"><b>${esc(t(on ? 'awayTitle' : 'closedTitle', { n: S.away }))}</b>${esc(t(on ? 'awayBack' : 'closed', { n: S.away }))}</div>` : ''}
-    ${on && myPos() ? `<div class="alert"><b>${esc(t('stayTitle'))}</b>${esc(t('stay'))}</div>` : `<p class="hint">${esc(myPos() ? t('keepOpen') : t('needPos'))}</p>`}
+    ${on && myPos() ? ringBox() : `<p class="hint">${esc(myPos() ? t('keepOpen') : t('needPos'))}</p>`}
     ${baj ? `<p class="${out ? 'err' : 'hint'}">${esc(t(out ? 'bajOut' : 'bajDriver'))}</p>` : ''}
     <button class="cta ${on ? 'grey' : 'green'}" data-act="${on ? 'go-offline' : 'go-online'}">${esc(on ? t('goOffline') : t('goOnline'))}</button>
     ${!myPos() ? `<button class="ghost" data-act="set-mypos">${esc(t('setMyPos'))}</button>` : ''}
@@ -840,7 +855,7 @@ function live() {
     const left = Math.max(0, Math.ceil((S.offerDeadline - Date.now()) / 1000));
     const n = $('cdNum'), ring = $('cdRing');
     if (n) n.textContent = left;
-    if (ring) ring.setAttribute('stroke-dashoffset', String(100.5 * (1 - left / 15)));
+    if (ring) ring.setAttribute('stroke-dashoffset', String(100.5 * (1 - Math.min(1, left / S.offerTotal))));
   }
 }
 setInterval(() => {
@@ -935,11 +950,44 @@ async function keepAwake(on) {
   } catch (e) {}
 }
 
+// ---------- Sonnerie hors de l'écran (notifications) ----------
+async function saveCfg(push) { // le fichier sw.js en a besoin pour savoir quoi annoncer
+  try {
+    const c = await caches.open('adeeg-cfg');
+    await c.put('cfg', new Response(JSON.stringify({ url: CFG.url, key: CFG.key, token: S.token, lang, push, places: PLACES.map(p => ({ name: placeName(p), lat: p.lat, lng: p.lng })) })));
+  } catch (e) {}
+}
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function enablePush(ask) {
+  const set = v => { if (S.push !== v) { S.push = v; render(); } };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { set(isIos() ? 'ios' : 'no'); return; }
+  try {
+    const perm = Notification.permission === 'default' && ask ? await Notification.requestPermission() : Notification.permission;
+    if (perm !== 'granted') { set(perm === 'denied' ? 'denied' : 'ask'); return; }
+    const key = await rpc('push_key');
+    if (!key) { set('no'); return; }
+    await saveCfg(key);
+    await navigator.serviceWorker.register('sw.js');
+    const reg = await navigator.serviceWorker.ready;
+    const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    const old = sub && sub.options && sub.options.applicationServerKey;
+    if (old && String(new Uint8Array(old)) !== String(raw)) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    await rpc('save_push', { p_endpoint: sub.endpoint });
+    S.pushErr = ''; set('on');
+  } catch (e) { S.pushErr = String((e && (e.code || e.name)) || '').slice(0, 40) + ' ' + String((e && e.message) || '').slice(0, 90); lastKey = ''; S.push = 'err'; render(); }
+}
+async function clearAlerts() {
+  try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) (await reg.getNotifications()).forEach(n => n.close()); } catch (e) {}
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'wake' && S.mode === 'driver') { S.away = null; S.wantOnline = true; keepAwake(true); render(); tick(); } });
+
 async function act(a, el) {
   try {
     switch (a) {
       case 'lang': {
-        lang = lang === 'fr' ? 'en' : 'fr'; store.set('adeeg.lang', lang);
+        lang = lang === 'fr' ? 'en' : 'fr'; store.set('adeeg.lang', lang); if (S.push === 'on') enablePush(false);
         if (S.screen === 'reg') {
           const keep = ['fName', 'fPhone', 'fPlate', 'fModel'].map(id => [id, $(id) ? $(id).value : null]);
           const ok = $('fConsent').checked, v = $('fVeh') && $('fVeh').querySelector('.sel');
@@ -1012,11 +1060,14 @@ async function act(a, el) {
         if (S.gpsPos && inDj(S.gpsPos)) S.manualPos = null; // course finie : on repart de la vraie position
         render(); tick(); break;
       }
-      case 'go-online': unlockAudio(); S.away = null; S.wantOnline = true; keepAwake(true); render(); tick(); break;
+      case 'go-online': unlockAudio(); S.away = null; S.wantOnline = true; keepAwake(true); enablePush(true); render(); tick(); break;
+      case 'ring-on': enablePush(true); break;
+      case 'ring-test': // quelques secondes pour laisser le temps d'éteindre l'écran
+        toast(t('ringSent')); setTimeout(async () => { try { if (!await rpc('test_push')) toast(t('ringFail')); } catch (e) { toast(errText(e)); } }, 6000); break;
       case 'go-offline': S.away = null; store.del(BEAT); S.wantOnline = false; keepAwake(false); render(); tick(); break;
       case 'accept': case 'decline': {
         const o = S.offer; if (!o) break;
-        S.offer = null; render();
+        S.offer = null; render(); clearAlerts();
         try {
           const r = await rpc('respond_offer', { p_ride: o.id, p_accept: a === 'accept' });
           if (a === 'accept') { S.dride = r; S.confirmCancel = false; }
@@ -1110,23 +1161,29 @@ async function pollPassenger() {
 }
 // Le chauffeur n'est en ligne que si la page tourne : on note le dernier passage pour le prévenir à son retour
 const BEAT = 'adeeg.beat';
-function checkAway(closed) {
-  const last = Number(store.get(BEAT)) || 0, gone = Date.now() - last;
-  if (!last || gone < 45000) return;
+function checkAway(closed, rings) { // rings : la sonnerie est active, le chauffeur reste en ligne une heure sans ouvrir Adeeg
+  const last = Number(store.get(BEAT)) || 0, gone = Date.now() - last, off = gone - (rings ? 3600e3 : 0);
+  if (!last || off < 45000) return;
   if (closed && gone > 12 * 3600e3) { store.del(BEAT); return; } // service terminé depuis longtemps
-  S.away = Math.max(1, Math.round(gone / 60000)); S.awayUntil = closed ? 0 : Date.now() + 60000;
+  S.away = Math.max(1, Math.round(off / 60000)); S.awayUntil = closed ? 0 : Date.now() + 60000;
 }
 async function pollDriver() {
   if (S.away && S.awayUntil && Date.now() > S.awayUntil) S.away = null;
   const p = myPos();
   const r = await rpc('driver_poll', { p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_online: S.wantOnline });
+  if (S.push === 'on' && !r.push && !document.hidden) enablePush(false); // abonnement périmé : on le renouvelle
+  if (S.wantOnline === null) { // ouverture de la page : on reprend l'état connu du serveur
+    S.wantOnline = r.online && r.push; // sans sonnerie, il faut toucher « Passer en ligne » pour que le son marche
+    if (S.wantOnline) keepAwake(true); else checkAway(true, r.push);
+  }
   if (S.wantOnline && r.online) store.set(BEAT, String(Date.now()));
   S.me = r.me; S.online = r.online; S.today = r.today; S.due = r.due; S.dride = r.ride;
   const prev = S.offer;
   S.offer = r.offer;
+  if (prev && !S.offer) clearAlerts();
   if (S.offer) {
     const deadline = Date.now() + (S.offer.offer_left || 0) * 1000;
-    if (!prev || prev.id !== S.offer.id) { S.offerDeadline = deadline; ding(0); ding(0.7); buzz([400, 200, 400, 200, 400]); }
+    if (!prev || prev.id !== S.offer.id) { S.offerTotal = Math.max(1, S.offer.offer_left || 40); S.offerDeadline = deadline; ding(0); ding(0.7); buzz([400, 200, 400, 200, 400]); }
     else S.offerDeadline = Math.min(S.offerDeadline, deadline);
   }
   if (S.me && S.me.driver && S.me.driver.status !== 'approved') S.wantOnline = false;
@@ -1138,7 +1195,7 @@ function resetAccount() {
   S.token = getToken(); S.me = null; S.ride = null; S.rideId = null; setMode(null); render(); welcome();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { if (S.wantOnline) { checkAway(false); keepAwake(true); } tick(); }
+  if (document.visibilityState === 'visible') { if (S.wantOnline) { checkAway(false, S.push === 'on'); keepAwake(true); } tick(); }
 });
 window.addEventListener('resize', () => { fitKey = ''; drawMap(); });
 
@@ -1150,7 +1207,12 @@ async function boot() {
   render();
   try {
     const me = await rpc('whoami');
-    if (me) { S.me = me; setMode(me.role === 'driver' ? 'driver' : 'passenger'); if (S.mode === 'driver') checkAway(true); $('top').hidden = false; render(true); tick(); }
+    if (me) { S.me = me; setMode(me.role === 'driver' ? 'driver' : 'passenger'); 
+      if (S.mode === 'driver') {
+        const wake = /^\?enligne\b/.test(location.search); // notification « Vous êtes passé hors ligne » touchée
+        S.wantOnline = wake ? true : null; enablePush(false); if (wake) { keepAwake(true); history.replaceState(null, '', './'); } // sinon un rechargement remettrait en ligne
+      }
+      $('top').hidden = false; render(true); tick(); }
     else if (/^\?chauffeur\b/.test(location.search)) regForm('driver'); // lien du code QR de la fiche chauffeur
     else welcome();
   } catch (e) {

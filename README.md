@@ -20,7 +20,7 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
    Les bajaaj n'ont le droit de circuler qu'à Balbala : une course en bajaaj n'est possible que si le départ et l'arrivée sont dans la zone
    (fonction `app.in_balbala`, même contour `BALBALA` dans `index.html` ; limites à confirmer avec le ministère).
 2. La course est proposée au chauffeur libre le plus proche (véhicule du bon type, validé, en ligne, à moins de 15 km).
-   Il a 15 secondes pour accepter, sinon elle passe au suivant. Sans réponse au bout de 3 minutes, la recherche s'arrête.
+   Il a 40 secondes pour accepter, sinon elle passe au suivant. Sans réponse au bout de 3 minutes, la recherche s'arrête.
 3. Le chauffeur va chercher le passager, démarre puis termine la course. Le passager paie en espèces et note le chauffeur.
 4. Aucune commission sur les courses. Le chauffeur paie un tarif journalier : 200 FDJ pour un taxi, 100 FDJ pour un bajaaj,
    dû seulement les jours où il termine au moins une course, et gratuit les 30 premiers jours après sa validation.
@@ -37,6 +37,10 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 - Les téléphones interrogent le serveur toutes les 3 à 4 secondes pendant une course, et toutes les 15 à 20 secondes sinon.
   Le ménage (offres expirées, chauffeurs disparus) se fait à chaque interrogation.
 - La clé `sb_publishable_…` présente dans le code est publique par nature ; aucune clé secrète n'est dans ce dépôt.
+
+## Sonnerie du chauffeur hors de l'écran
+
+Quand une course est proposée, la base appelle la fonction Supabase `sonner` (`supabase/functions/sonner`, sans contrôle de jeton : elle n'accepte aucune donnée). Elle envoie une notification vide au téléphone, et `sw.js` demande le détail à `driver_alert`. La clé d'envoi est créée au premier appel et reste dans `app.push_keys`. Avec la sonnerie activée, un chauffeur reste en ligne 60 minutes sans ouvrir Adeeg (`app.away_time`) ; sans elle, 45 secondes. Sa position n'est pas mise à jour pendant ce temps.
 
 ## Liens des codes QR imprimés
 
