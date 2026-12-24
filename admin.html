@@ -80,6 +80,16 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .form label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 .form input{width:100%;min-height:50px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:16px}
 .err{color:var(--acc);min-height:20px;margin-top:8px;font-size:14px}
+.chk{display:flex!important;align-items:center;gap:10px;font-weight:400!important;min-height:44px;margin:4px 0 0!important}
+.chk input{width:22px!important;height:22px;min-height:0!important;margin:0;padding:0;flex:none}
+.link{background:none;border:0;padding:10px 0;color:light-dark(#1f6fb2,#7ab8ec);font:inherit;text-decoration:underline;cursor:pointer;text-align:left}
+#access{max-width:1180px;margin:0 auto;padding:0 16px 40px}
+.acc h3{font-size:18px;margin:0 0 6px}
+.acc p{margin:6px 0;color:var(--muted)}
+.acc p b{color:var(--ink);white-space:nowrap}
+.acc form{max-width:420px}
+.acc label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.acc form input{width:100%;min-height:50px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px}
 .code{font:700 40px/1 Poppins,sans-serif;letter-spacing:.06em;margin:14px 0}
 #places{max-width:1180px;margin:0 auto;padding:0 16px 40px}
 #pmap{height:min(60vh,420px);border-radius:14px;border:1px solid var(--line);margin:12px 0;z-index:0;background:#e8eef2}
@@ -115,6 +125,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     <div id="plist"></div>
   </div>
 </section>
+<section id="access" hidden></section>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/leaflet.js"></script>
@@ -132,18 +143,19 @@ const freeText = d => { if (!d.free_until) return 'commence à la validation'; c
 const STATUS = { pending: 'En attente', approved: 'Validé', suspended: 'Suspendu' };
 const RIDE = { searching: 'Recherche', offered: 'Proposée', accepted: 'Acceptée', arrived: 'Chauffeur arrivé', in_progress: 'En cours', completed: 'Terminée', cancelled: 'Annulée', no_driver: 'Sans chauffeur' };
 const BY = { passenger: 'par le passager', driver: 'par le chauffeur', admin: 'par Adeeg', system: 'automatiquement' };
-const ERR = { BAD_NAME: 'Indiquez votre nom.', BAD_PHONE: 'Numéro invalide : 8 chiffres commençant par 77.', NOT_ALLOWED: 'Action non autorisée.', BAD_INPUT: 'Valeur invalide.', BAD_PLACE: 'Écrivez le nom du quartier (2 à 50 lettres).', PLACE_EXISTS: 'Ce nom existe déjà.', OUT_OF_AREA: 'Ce point est hors de Djibouti.', RATE_LIMIT: 'La liste est pleine (500 lieux).', NETWORK: 'Connexion perdue.' };
+const ERR = { BAD_NAME: 'Indiquez votre nom.', BAD_PHONE: 'Numéro invalide : 8 chiffres commençant par 77.', NOT_ALLOWED: 'Action non autorisée.', BAD_INPUT: 'Valeur invalide.', BAD_PLACE: 'Écrivez le nom du quartier (2 à 50 lettres).', PLACE_EXISTS: 'Ce nom existe déjà.', OUT_OF_AREA: 'Ce point est hors de Djibouti.', RATE_LIMIT: 'La liste est pleine (500 lieux).', NETWORK: 'Connexion perdue.',
+  WRONG_LOGIN: 'Numéro ou mot de passe incorrect.', WRONG_PASSWORD: 'Le mot de passe actuel est incorrect.', WEAK_PASSWORD: 'Mot de passe trop facile à deviner. Prenez au moins 8 caractères, avec des lettres, sans votre numéro ni le mot « adeeg ».', NO_PASSWORD: 'Créez d’abord votre mot de passe.' };
 
-function token() {
-  let tk = null; try { tk = localStorage.getItem('adeeg.admin.token'); } catch (e) {}
-  if (!tk || tk.length < 32) {
-    const b = new Uint8Array(32); crypto.getRandomValues(b);
-    tk = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
-    try { localStorage.setItem('adeeg.admin.token', tk); } catch (e) {}
-  }
-  return tk;
+// Jeton de l'appareil : localStorage si « Rester connecté », sinon sessionStorage (oublié à la fermeture)
+const TK = 'adeeg.admin.token';
+const box = kind => { try { return window[kind]; } catch (e) { return null; } };
+const readTk = kind => { try { const v = box(kind).getItem(TK); return v && v.length >= 32 ? v : null; } catch (e) { return null; } };
+function saveTk(tk, keep) {
+  try { sessionStorage.removeItem(TK); localStorage.removeItem(TK); (keep ? localStorage : sessionStorage).setItem(TK, tk); } catch (e) {}
 }
-const TOKEN = token();
+function newTk() { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); }
+let TOKEN = readTk('sessionStorage') || readTk('localStorage');
+if (!TOKEN) { TOKEN = newTk(); saveTk(TOKEN, true); }
 async function rpc(fn, args = {}) {
   let res;
   try {
@@ -157,12 +169,95 @@ let tt; function toast(m) { const el = $('toast'); el.textContent = m; el.classL
 
 let D = null, filter = 'pending', confirm = null;
 
+// ---------- Connexion ----------
+let byCode = false; // vrai quand l'administrateur demande un code au lieu du mot de passe
+const locked = r => `Trop d’essais. Réessayez dans ${r.wait} min.`;
+function loginForm(code) {
+  if ($('lf')) return; // ne pas effacer une saisie en cours
+  $('main').innerHTML = `<form class="form card" id="lf" novalidate><h2 style="margin-top:0">Connexion administrateur</h2>
+    <label for="lp">Téléphone (+253)</label><input id="lp" type="tel" inputmode="numeric" autocomplete="username" placeholder="77 12 34 56" maxlength="16">
+    <label for="lw">Mot de passe</label><input id="lw" type="password" autocomplete="current-password" maxlength="72">
+    <label class="chk"><input type="checkbox" data-show="lw"> Afficher le mot de passe</label>
+    <label class="chk"><input type="checkbox" id="lk"> Rester connecté sur cet appareil</label>
+    <div class="err" id="e" role="alert"></div><button class="btn pri" id="lb" style="width:100%;min-height:50px;margin-top:8px" type="submit">Se connecter</button>
+    <p style="margin:14px 0 0"><button class="link" type="button" data-a="access-code">Mot de passe oublié ou pas encore créé ?</button></p></form>`;
+  $('lf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('e'), keep = $('lk').checked; err.textContent = '';
+    if (!$('lp').value.trim() || !$('lw').value) { err.textContent = 'Écrivez votre numéro et votre mot de passe.'; return; }
+    $('lb').disabled = true;
+    const tk = newTk();
+    try {
+      const r = await rpc('admin_login', { p_token: tk, p_phone: $('lp').value, p_password: $('lw').value, p_keep: keep });
+      if (r && r.ok) { TOKEN = tk; saveTk(tk, keep); $('main').innerHTML = '<p class="empty">Chargement…</p>'; load(); return; }
+      err.textContent = r && r.error === 'LOCKED' ? locked(r) : ERR[r && r.error] || 'Un problème est survenu.';
+    } catch (ex) { err.textContent = ERR[ex.code] || 'Un problème est survenu.'; }
+    $('lb').disabled = false;
+  });
+}
+document.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.show; if (id) id.split(' ').forEach(x => { $(x).type = e.target.checked ? 'text' : 'password'; }); });
+
+// ---------- Mon accès ----------
+let A = null, accessOpen = false, accessBusy = false;
+async function openAccess() {
+  if (accessBusy || accessOpen || ['p1', 'p2'].some(x => $(x) && $(x).value)) return; // ne pas effacer une saisie en cours
+  accessBusy = true;
+  try { A = await rpc('admin_security'); } catch (e) { return; } finally { accessBusy = false; }
+  drawAccess();
+}
+function drawAccess() {
+  const el = $('access'); el.hidden = false;
+  // Sans mot de passe, la section passe en haut de la page pour ne pas être oubliée
+  if (A.has_password) $('places').after(el); else $('main').before(el);
+  const phone = A.phone.replace('+253', '').replace(/(..)(?=.)/g, '$1 ');
+  const form = `<form id="pf" novalidate><input type="text" autocomplete="username" value="${esc(A.phone)}" hidden>
+      ${A.has_password ? '<label for="p0">Mot de passe actuel</label><input id="p0" type="password" autocomplete="current-password" maxlength="72">' : ''}
+      <label for="p1">${A.has_password ? 'Nouveau mot de passe' : 'Choisissez votre mot de passe'}</label><input id="p1" type="password" autocomplete="new-password" maxlength="72">
+      <label for="p2">Écrivez-le une deuxième fois</label><input id="p2" type="password" autocomplete="new-password" maxlength="72">
+      <label class="chk"><input type="checkbox" data-show="${A.has_password ? 'p0 ' : ''}p1 p2"> Afficher le mot de passe</label>
+      <p>Au moins 8 caractères, avec des lettres. Plusieurs mots à la suite sont faciles à retenir et difficiles à deviner.</p>
+      ${A.has_password ? '<p>Vos autres appareils seront déconnectés.</p>' : ''}
+      <div class="err" id="pe" role="alert"></div>
+      <div class="pbtn"><button class="btn pri" id="pb" type="submit">Enregistrer le mot de passe</button>${A.has_password ? '<button class="btn" type="button" data-a="access-close">Annuler</button>' : ''}</div></form>`;
+  el.innerHTML = `<h2>Mon accès</h2><div class="card acc">${!A.has_password
+    ? `<h3>Créez votre mot de passe</h3><p>Il vous permettra d’ouvrir cet espace depuis n’importe quel appareil, avec votre numéro <b>${esc(phone)}</b>. Vous seul le connaissez : ne l’envoyez à personne.</p>${form}`
+    : `<p>Pour vous connecter : votre numéro <b>${esc(phone)}</b> et votre mot de passe.</p><p>${A.devices > 1 ? `${A.devices} appareils connectés, celui-ci compris.` : 'Seul cet appareil est connecté.'}</p>
+      ${accessOpen ? form : `<div class="pbtn"><button class="btn" type="button" data-a="access-edit">Changer le mot de passe</button>${A.devices > 1 ? '<button class="btn" type="button" data-a="access-others">Déconnecter les autres appareils</button>' : ''}<button class="btn red" type="button" data-a="access-out">Se déconnecter</button></div>`}`}</div>`;
+  if ($('pf')) $('pf').addEventListener('submit', savePassword);
+}
+async function savePassword(e) {
+  e.preventDefault();
+  const err = $('pe'), had = A.has_password, p1 = $('p1').value; err.textContent = '';
+  if (had && !$('p0').value) { err.textContent = 'Écrivez votre mot de passe actuel.'; return; }
+  if (p1.length < 8 || /^\d+$/.test(p1)) { err.textContent = ERR.WEAK_PASSWORD; return; }
+  if (p1 !== $('p2').value) { err.textContent = 'Les deux mots de passe sont différents.'; return; }
+  $('pb').disabled = true;
+  try {
+    const r = await rpc('admin_set_password', { p_new: p1, p_old: had ? $('p0').value : null });
+    if (r && r.ok) { accessOpen = false; A = await rpc('admin_security'); drawAccess(); toast(had ? 'Mot de passe changé' : 'Mot de passe créé'); return; }
+    err.textContent = r && r.error === 'LOCKED' ? locked(r) : ERR[r && r.error] || 'Un problème est survenu.';
+  } catch (ex) { err.textContent = ERR[ex.code] || 'Un problème est survenu.'; }
+  if ($('pb')) $('pb').disabled = false;
+}
+async function accessAction(a) {
+  if (a === 'access-code') { byCode = true; D = null; $('main').innerHTML = '<p class="empty">Chargement…</p>'; load(); }
+  else if (a === 'access-password') { byCode = false; $('main').innerHTML = ''; load(); }
+  else if (a === 'access-edit') { accessOpen = true; drawAccess(); $('p0').focus(); }
+  else if (a === 'access-close') { accessOpen = false; drawAccess(); }
+  else if (a === 'access-others' || a === 'access-out') {
+    try { await rpc('admin_logout', { p_others: a === 'access-others' }); } catch (e) { toast(ERR[e.code] || 'Un problème est survenu.'); return; }
+    if (a === 'access-out') { saveTk(newTk(), true); location.reload(); return; }
+    A = await rpc('admin_security'); drawAccess(); toast('Autres appareils déconnectés');
+  }
+}
+
+const backLink = '<p style="margin:14px 0 0"><button class="link" type="button" data-a="access-password">J’ai un mot de passe</button></p>';
 function signupForm() {
   $('main').innerHTML = `<form class="form card" id="f" novalidate><h2 style="margin-top:0">Accès administration</h2>
     <p style="color:var(--muted)">Créez votre accès sur cet appareil. Il devra ensuite être activé.</p>
     <label for="n">Nom et prénom</label><input id="n" autocomplete="name" maxlength="40">
     <label for="p">Téléphone (+253)</label><input id="p" type="tel" inputmode="numeric" placeholder="77 12 34 56" maxlength="14">
-    <div class="err" id="e"></div><button class="btn pri" style="width:100%;min-height:50px;margin-top:8px" type="submit">Continuer</button></form>`;
+    <div class="err" id="e"></div><button class="btn pri" style="width:100%;min-height:50px;margin-top:8px" type="submit">Continuer</button>${backLink}</form>`;
   $('f').addEventListener('submit', async e => {
     e.preventDefault();
     try { await rpc('register', { p_role: 'staff', p_name: $('n').value, p_phone: $('p').value, p_lang: 'fr' }); load(); }
@@ -172,7 +267,7 @@ function signupForm() {
 function codeScreen(code) {
   $('main').innerHTML = `<div class="form card"><h2 style="margin-top:0">Accès à activer</h2>
     <p>Votre accès est créé mais pas encore activé. Communiquez ce code à la personne qui gère la base de données d’Adeeg :</p>
-    <div class="code">${esc(code)}</div><p style="color:var(--muted)">Une fois l’accès activé, appuyez sur Actualiser.</p></div>`;
+    <div class="code">${esc(code)}</div><p style="color:var(--muted)">Une fois l’accès activé, appuyez sur Actualiser.</p>${backLink}</div>`;
 }
 
 function render() {
@@ -235,10 +330,10 @@ function rideRow(r) {
 async function load() {
   try {
     const me = await rpc('whoami');
-    if (!me) { signupForm(); return; }
+    if (!me) { if (byCode) signupForm(); else loginForm(); return; }
     const st = await rpc('admin_state');
-    if (!st.is_admin) { codeScreen(st.code); return; }
-    D = st; render(); openPlaces();
+    if (!st.is_admin) { if (D) { location.reload(); return; } if (byCode) codeScreen(st.code); else loginForm(); return; }
+    D = st; render(); openPlaces(); openAccess();
   } catch (e) { $('main').innerHTML = `<p class="err">Impossible de joindre Adeeg (${esc(e.code)}). Vérifiez la connexion puis appuyez sur Actualiser.</p>`; }
 }
 // ---------- Quartiers et lieux ----------
@@ -375,6 +470,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (!b) return;
   const id = b.dataset.id;
+  if (b.dataset.a.startsWith('access-')) { accessAction(b.dataset.a); return; }
   if (b.dataset.a.startsWith('place-')) { placeAction(b.dataset.a, id); return; }
   switch (b.dataset.a) {
     case 'no': confirm = null; render(); break;

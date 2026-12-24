@@ -37,12 +37,16 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
   Le ménage (offres expirées, chauffeurs disparus) se fait à chaque interrogation.
 - La clé `sb_publishable_…` présente dans le code est publique par nature ; aucune clé secrète n'est dans ce dépôt.
 
-## Activer un administrateur
+## Accès administrateur
 
-Ouvrir `admin.html`, créer l'accès, puis exécuter dans Supabase (SQL Editor), avec le code affiché :
+`admin.html` s'ouvre avec le numéro et le mot de passe de l'administrateur. Le mot de passe se choisit et se change dans la page, section « Mon accès ». La base n'en garde que l'empreinte bcrypt (`app.admin_logins`). Après 5 essais ratés : pause de 15 minutes. Sans « Rester connecté », la connexion s'arrête à la fermeture de l'onglet, et au plus tard après 12 heures.
+
+Premier administrateur, ou mot de passe oublié et plus aucun appareil connecté : sur la page de connexion, « Mot de passe oublié ou pas encore créé ? » affiche un code. Vérifier que la demande vient bien de l'administrateur, puis exécuter dans Supabase (SQL Editor) :
 
 ```sql
-update app.accounts set is_admin = true where code = 'CODE_AFFICHÉ';
+update app.accounts set is_admin = true, admin_until = null where code = 'CODE_AFFICHÉ' and role = 'staff';
+-- seulement si le mot de passe est oublié : permet d'en choisir un nouveau
+update app.admin_logins set hash = null, fails = 0, locked_until = null where phone = '+253…';
 ```
 
 ## Remettre les bajaaj

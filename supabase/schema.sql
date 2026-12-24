@@ -4,6 +4,8 @@
 -- Chaque téléphone s'identifie par un jeton secret aléatoire ; la base n'en garde que l'empreinte SHA-256.
 
 create schema if not exists app;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions; -- empreinte bcrypt du mot de passe administrateur
 revoke all on schema app from public, anon, authenticated;
 
 create table app.accounts (
@@ -12,6 +14,7 @@ create table app.accounts (
   code text not null unique,
   role text not null check (role in ('passenger','driver','staff')),
   is_admin boolean not null default false,
+  admin_until timestamptz, -- fin de la connexion administrateur sur cet appareil (vide = reste connecté)
   name text not null check (char_length(name) between 2 and 40),
   phone text not null check (phone ~ '^\+2537[0-9]{7}$'),
   lang text not null default 'fr' check (lang in ('fr','en')),
@@ -79,6 +82,16 @@ create index rides_offered_idx on app.rides(offered_to) where status = 'offered'
 
 create table app.meta (id int primary key, last_run timestamptz not null);
 insert into app.meta values (1, now() - interval '1 day');
+
+-- Mot de passe de l'espace administrateur : seule l'empreinte est gardée, le mot de passe est illisible
+create table app.admin_logins (
+  phone text primary key check (phone ~ '^\+2537[0-9]{7}$'),
+  hash text,                             -- vide = mot de passe à choisir depuis un appareil déjà autorisé
+  fails int not null default 0,          -- essais ratés de suite
+  locked_until timestamptz,              -- pause après 5 essais ratés
+  updated_at timestamptz not null default now()
+);
+alter table app.admin_logins enable row level security;
 
 -- Quartiers et lieux ajoutés depuis l'espace administrateur (les autres sont dans lieux.js)
 create table app.places (
@@ -159,6 +172,7 @@ begin
   if a.last_seen < now() - interval '30 seconds' then
     update app.accounts set last_seen = now() where id = a.id;
   end if;
+  a.is_admin := a.is_admin and (a.admin_until is null or a.admin_until > now());
   return a;
 end $$;
 
@@ -619,6 +633,98 @@ begin
   return public.admin_state(p_token);
 end $$;
 
+-- Connexion par numéro et mot de passe. Un échec est renvoyé comme réponse (et non comme erreur),
+-- sinon la transaction serait annulée et l'essai raté ne serait pas compté.
+create or replace function app.check_password(p_phone text, p_password text)
+returns text language plpgsql security definer set search_path = app, pg_temp as $$
+declare l app.admin_logins;
+begin
+  select * into l from app.admin_logins where phone = p_phone for update;
+  if l.locked_until > now() then return 'LOCKED'; end if;
+  -- même durée de calcul quand le numéro est inconnu
+  if extensions.crypt(left(coalesce(p_password, ''), 72), coalesce(l.hash, '$2a$10$abcdefghijklmnopqrstuuOZ0kPp1fV7pVvJr6y0lq8mE1Q7o3J2K')) = l.hash then
+    update app.admin_logins set fails = 0, locked_until = null where phone = p_phone;
+    return 'OK';
+  end if;
+  update app.admin_logins set fails = case when fails >= 4 then 0 else fails + 1 end,
+    locked_until = case when fails >= 4 then now() + interval '15 minutes' end where phone = p_phone;
+  return 'WRONG';
+end $$;
+
+create or replace function app.lock_wait(p_phone text)
+returns int language sql stable security definer set search_path = app, pg_temp as $$
+  select greatest(1, ceil(extract(epoch from locked_until - now()) / 60))::int from app.admin_logins where phone = p_phone
+$$;
+
+create or replace function public.admin_login(p_token text, p_phone text, p_password text, p_keep boolean default false)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare v_phone text; v_res text; v_name text; v_code text; v_hash bytea; v_until timestamptz;
+begin
+  if p_token is null or length(p_token) < 32 or length(p_token) > 128 then raise exception 'AUTH'; end if;
+  v_phone := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  if length(v_phone) = 11 and left(v_phone, 3) = '253' then v_phone := substr(v_phone, 4); end if;
+  v_phone := '+253' || left(v_phone, 8);
+  v_res := app.check_password(v_phone, p_password);
+  if v_res = 'LOCKED' then return jsonb_build_object('ok', false, 'error', 'LOCKED', 'wait', app.lock_wait(v_phone)); end if;
+  if v_res <> 'OK' then return jsonb_build_object('ok', false, 'error', 'WRONG_LOGIN'); end if;
+  v_hash := sha256(convert_to(p_token, 'UTF8'));
+  if exists (select 1 from app.accounts where token_hash = v_hash) then raise exception 'AUTH'; end if;
+  select name into v_name from app.accounts where phone = v_phone and role = 'staff' order by created_at limit 1;
+  loop
+    v_code := upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6));
+    exit when not exists (select 1 from app.accounts where code = v_code);
+  end loop;
+  v_until := case when coalesce(p_keep, false) then null else now() + interval '12 hours' end;
+  insert into app.accounts(token_hash, code, role, name, phone, is_admin, admin_until)
+  values (v_hash, v_code, 'staff', coalesce(v_name, 'Administrateur'), v_phone, true, v_until);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_set_password(p_token text, p_new text, p_old text default null)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts; v_res text; v_has boolean; v_low text := lower(coalesce(p_new, ''));
+begin
+  a := app.auth(p_token);
+  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
+  if char_length(v_low) < 8 or octet_length(p_new) > 72 or v_low ~ '^[0-9]+$' or v_low ~ '^(.)\1+$'
+     or v_low ~ '(motdepasse|password|azerty|qwerty|adeeg|12345678)' or position(right(a.phone, 8) in regexp_replace(v_low, '\D', '', 'g')) > 0
+  then return jsonb_build_object('ok', false, 'error', 'WEAK_PASSWORD'); end if;
+  v_has := exists (select 1 from app.admin_logins where phone = a.phone and hash is not null);
+  if v_has then
+    v_res := app.check_password(a.phone, p_old);
+    if v_res = 'LOCKED' then return jsonb_build_object('ok', false, 'error', 'LOCKED', 'wait', app.lock_wait(a.phone)); end if;
+    if v_res <> 'OK' then return jsonb_build_object('ok', false, 'error', 'WRONG_PASSWORD'); end if;
+    update app.accounts set is_admin = false where phone = a.phone and is_admin and id <> a.id; -- autres appareils déconnectés
+  end if;
+  insert into app.admin_logins(phone, hash) values (a.phone, extensions.crypt(p_new, extensions.gen_salt('bf', 10)))
+  on conflict (phone) do update set hash = excluded.hash, fails = 0, locked_until = null, updated_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_security(p_token text)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts;
+begin
+  a := app.auth(p_token);
+  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
+  return jsonb_build_object('phone', a.phone,
+    'has_password', exists (select 1 from app.admin_logins where phone = a.phone and hash is not null),
+    'devices', (select count(*) from app.accounts where phone = a.phone and is_admin and (admin_until is null or admin_until > now())));
+end $$;
+
+-- Déconnecter cet appareil, ou tous les autres (p_others)
+create or replace function public.admin_logout(p_token text, p_others boolean default false)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts;
+begin
+  a := app.auth(p_token);
+  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
+  if not exists (select 1 from app.admin_logins where phone = a.phone and hash is not null) then raise exception 'NO_PASSWORD'; end if;
+  if p_others then update app.accounts set is_admin = false where phone = a.phone and is_admin and id <> a.id;
+  else update app.accounts set is_admin = false where id = a.id; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 create or replace function public.list_places(p_token text default null)
 returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'lat', p.lat, 'lng', p.lng, 'base', p.base, 'hidden', p.hidden) order by p.name), '[]'::jsonb)
@@ -678,6 +784,15 @@ begin
 end $$;
 
 -- Seules ces fonctions sont accessibles depuis l'application
+revoke all on function public.admin_login(text, text, text, boolean) from public;
+revoke all on function public.admin_set_password(text, text, text) from public;
+revoke all on function public.admin_security(text) from public;
+revoke all on function public.admin_logout(text, boolean) from public;
+grant execute on function public.admin_login(text, text, text, boolean) to anon, authenticated;
+grant execute on function public.admin_set_password(text, text, text) to anon, authenticated;
+grant execute on function public.admin_security(text) to anon, authenticated;
+grant execute on function public.admin_logout(text, boolean) to anon, authenticated;
+revoke all on all functions in schema app from public, anon, authenticated;
 revoke all on function public.list_places(text) from public;
 revoke all on function public.admin_add_place(text, text, float8, float8) from public;
 revoke all on function public.admin_save_place(text, uuid, text, text, float8, float8, boolean) from public;
