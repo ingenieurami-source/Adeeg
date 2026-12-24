@@ -36,14 +36,17 @@ create table app.drivers (
   rating_sum int not null default 0,
   rating_count int not null default 0,
   free_until date,                        -- dernier jour gratuit (fixé à la première validation)
-  fees_paid int not null default 0
+  fees_paid int not null default 0,       -- ancien compteur, plus utilisé (voir daily_fees)
+  removed_at timestamptz,                 -- chauffeur retiré par l'administrateur (son statut est alors « suspended »)
+  off_day date                            -- journée d'abonnement dont l'administrateur l'a retiré (« Abonnés du jour »)
 );
 
--- Tarif journalier : une ligne par chauffeur et par jour avec au moins une course terminée
+-- Abonnement : une ligne par chauffeur et par jour payé
 create table app.daily_fees (
   driver_id uuid not null references app.accounts(id) on delete cascade,
-  day date not null,
-  amount int not null check (amount >= 0),
+  day date not null,                      -- jour couvert par le paiement (la veille au soir, en général)
+  amount int not null check (amount >= 0), -- 0 = paiement annulé
+  paid_at timestamptz not null default now(),
   primary key (driver_id, day)
 );
 
@@ -81,7 +84,8 @@ create index rides_passenger_idx on app.rides(passenger_id, created_at desc);
 create index rides_driver_idx on app.rides(driver_id, created_at desc);
 create index rides_offered_idx on app.rides(offered_to) where status = 'offered';
 
-create table app.meta (id int primary key, last_run timestamptz not null);
+create table app.meta (id int primary key, last_run timestamptz not null,
+  pay_phone text); -- numéro Waafi qui reçoit les abonnements : à écrire dans la base, jamais dans ce dépôt public
 insert into app.meta values (1, now() - interval '1 day');
 
 -- Mot de passe de l'espace administrateur : seule l'empreinte est gardée, le mot de passe est illisible
@@ -156,7 +160,7 @@ returns int language sql immutable set search_path = pg_catalog as $$
               else greatest(200, (round((50 + 55 * km) / 50) * 50)::int) end
 $$;
 
--- Tarif journalier du chauffeur (FDJ), à la place d'une commission sur les courses
+-- Abonnement du chauffeur par jour (FDJ), à la place d'une commission sur les courses
 create or replace function app.fee(v text)
 returns int language sql immutable set search_path = pg_catalog as $$
   select case when v = 'taxi' then 200 else 100 end
@@ -203,12 +207,39 @@ begin
   return a;
 end $$;
 
+-- ---------- Abonnement ----------
+-- Après la période gratuite, le chauffeur paie par Waafi chaque soir (20 h à 22 h) et l'administrateur valide vers 23 h.
+-- Une journée d'abonnement va de 23 h à 23 h : à 23 h, un chauffeur non validé ne reçoit plus de courses.
+create or replace function app.sub_day() -- journée d'abonnement en cours : après 23 h, c'est déjà celle du lendemain
+returns date language sql stable set search_path = pg_catalog as $$
+  select (now() at time zone 'Africa/Djibouti' + interval '1 hour')::date
+$$;
+create or replace function app.covered_until(p_account uuid) -- dernier jour gratuit ou payé
+returns date language sql stable security definer set search_path = app, pg_temp as $$
+  select greatest(d.free_until, (select max(f.day) from app.daily_fees f where f.driver_id = d.account_id and f.amount > 0))
+  from app.drivers d where d.account_id = p_account
+$$;
+create or replace function app.covered(p_account uuid)
+returns boolean language sql stable security definer set search_path = app, pg_temp as $$
+  select coalesce(app.covered_until(p_account) >= app.sub_day()
+    and (select d.off_day is distinct from app.sub_day() from app.drivers d where d.account_id = p_account), false)
+$$;
+-- Jour que couvrirait un paiement reçu maintenant (vide : rien à payer, demain est déjà couvert)
+create or replace function app.pay_day(p_account uuid)
+returns date language sql stable security definer set search_path = app, pg_temp as $$
+  select case when app.covered_until(p_account) > app.today() then null
+    when app.covered_until(p_account) = app.today() or extract(hour from now() at time zone 'Africa/Djibouti') >= 20 then app.today() + 1
+    else app.today() end
+$$;
+
 create or replace function app.me_json(a app.accounts)
 returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select jsonb_build_object('code', a.code, 'role', a.role, 'is_admin', a.is_admin,
     'name', a.name, 'phone', a.phone, 'lang', a.lang,
     'driver', (select jsonb_build_object('vehicle', d.vehicle, 'plate', d.plate, 'model', d.model,
-        'status', d.status, 'online', d.online, 'fee', app.fee(d.vehicle), 'free_until', d.free_until,
+        'status', case when d.removed_at is null then d.status else 'removed' end, 'online', d.online,
+        'fee', app.fee(d.vehicle), 'free_until', d.free_until, 'covered_until', app.covered_until(d.account_id),
+        'off', d.off_day is not distinct from app.sub_day(), 'pay_to', (select pay_phone from app.meta where id = 1),
         'rating', case when d.rating_count > 0 then round(d.rating_sum::numeric / d.rating_count, 1) end,
         'rating_count', d.rating_count)
       from app.drivers d where d.account_id = a.id))
@@ -258,7 +289,7 @@ returns interval language sql stable security definer set search_path = app, pg_
 $$;
 create or replace function app.reachable(d app.drivers)
 returns boolean language sql stable security definer set search_path = app, pg_temp as $$
-  select d.status = 'approved' and d.online and d.pos_at is not null
+  select d.status = 'approved' and d.online and d.pos_at is not null and app.covered(d.account_id)
     and greatest(d.pos_at, d.seen_at) > now() - app.away_time(d.account_id)
 $$;
 
@@ -333,6 +364,13 @@ begin
     where online and (pos_at is null or greatest(pos_at, seen_at) < now() - greatest(app.away_time(account_id), interval '2 minutes'))
     returning account_id loop
     perform app.notify_driver(r.account_id, 'asleep');
+  end loop;
+  -- Abonnement terminé : hors ligne, mais jamais au milieu d'une course
+  for r in update app.drivers d set online = false
+    where d.online and not app.covered(d.account_id) and not exists (select 1 from app.rides x
+      where x.driver_id = d.account_id and x.status in ('accepted','arrived','in_progress'))
+    returning d.account_id loop
+    perform app.notify_driver(r.account_id, 'asleep'); -- driver_alert précise que l'abonnement est en cause
   end loop;
   for r in select id, offered_to from app.rides where status = 'offered' and offer_expires_at < now() loop
     update app.rides set declined = array_append(declined, r.offered_to), offered_to = null,
@@ -509,7 +547,7 @@ end $$;
 create or replace function public.driver_poll(p_token text, p_lat float8 default null, p_lng float8 default null,
   p_online boolean default null) -- null : garde l'état actuel
 returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
-declare a app.accounts; d app.drivers; o app.rides; r app.rides; v_offer jsonb; v_today jsonb; v_due int;
+declare a app.accounts; d app.drivers; o app.rides; r app.rides; v_offer jsonb; v_today jsonb;
   v_t0 timestamptz := app.today_start();
 begin
   a := app.auth(p_token);
@@ -517,13 +555,13 @@ begin
   if not found then raise exception 'NOT_DRIVER'; end if;
   if p_lat is not null and p_lng is not null and app.in_dj(p_lat, p_lng) then
     update app.drivers set lat = p_lat, lng = p_lng, pos_at = now(), seen_at = now(),
-      online = coalesce(p_online, online) and status = 'approved'
+      online = coalesce(p_online, online) and status = 'approved' and app.covered(a.id)
     where account_id = a.id;
   else
     -- Application active mais sans position (écran éteint) : on garde la dernière connue, 3 heures au plus
     if d.online and d.pos_at < now() - interval '3 hours' then perform app.notify_driver(a.id, 'asleep'); end if;
     update app.drivers set seen_at = now(),
-      online = coalesce(p_online, online) and status = 'approved' and coalesce(pos_at > now() - interval '3 hours', false)
+      online = coalesce(p_online, online) and status = 'approved' and app.covered(a.id) and coalesce(pos_at > now() - interval '3 hours', false)
     where account_id = a.id;
   end if;
   perform app.housekeep();
@@ -536,14 +574,12 @@ begin
     v_offer := app.ride_json(o, a.id) || jsonb_build_object('pickup_km',
       round(app.km(d.lat, d.lng, o.pickup_lat, o.pickup_lng)::numeric, 1));
   end if;
-  select jsonb_build_object('rides', count(*), 'earned', coalesce(sum(price), 0),
-           'fee', coalesce((select f.amount from app.daily_fees f where f.driver_id = a.id and f.day = app.today()), 0))
+  select jsonb_build_object('rides', count(*), 'earned', coalesce(sum(price), 0))
   into v_today from app.rides
   where driver_id = a.id and status = 'completed' and ended_at >= v_t0;
-  select coalesce(sum(amount), 0) - d.fees_paid into v_due from app.daily_fees where driver_id = a.id;
   return jsonb_build_object('me', app.me_json(a), 'online', d.online, 'offer', v_offer,
     'ride', case when r.id is null then null else app.ride_json(r, a.id) end,
-    'today', v_today, 'due', v_due, 'push', exists (select 1 from app.push_subs where account_id = a.id and active));
+    'today', v_today, 'push', exists (select 1 from app.push_subs where account_id = a.id and active));
 end $$;
 
 create or replace function public.respond_offer(p_token text, p_ride uuid, p_accept boolean)
@@ -585,11 +621,6 @@ begin
     update app.rides set status = 'in_progress', started_at = now(), updated_at = now() where id = r.id;
   elsif p_action = 'complete' and r.status = 'in_progress' then
     update app.rides set status = 'completed', ended_at = now(), updated_at = now() where id = r.id;
-    -- Première course terminée de la journée, après la période gratuite : le tarif du jour est dû une seule fois
-    insert into app.daily_fees(driver_id, day, amount)
-    select d.account_id, app.today(), app.fee(r.vehicle) from app.drivers d
-    where d.account_id = a.id and app.today() > d.free_until
-    on conflict (driver_id, day) do nothing;
   elsif p_action = 'cancel' and r.status in ('accepted','arrived') then
     -- Le chauffeur se désiste : la course repart vers le chauffeur suivant
     update app.rides set status = 'searching', driver_id = null, accepted_at = null, arrived_at = null,
@@ -628,7 +659,7 @@ end $$;
 -- Ce que la notification doit dire, demandé par le téléphone quand il sonne
 create or replace function public.driver_alert(p_token text)
 returns jsonb language plpgsql stable security definer set search_path = app, pg_temp as $$
-declare a app.accounts; d app.drivers; o app.rides;
+declare a app.accounts; d app.drivers; o app.rides; v_kind text;
 begin
   select * into a from app.accounts where token_hash = sha256(convert_to(coalesce(p_token, ''), 'UTF8'));
   if not found then raise exception 'AUTH'; end if;
@@ -641,8 +672,10 @@ begin
   if exists (select 1 from app.rides where driver_id = a.id and status = 'cancelled' and updated_at > now() - interval '90 seconds') then
     return jsonb_build_object('kind', 'cancel');
   end if;
-  return jsonb_build_object('kind', coalesce((select q.kind from app.push_queue q where q.account_id = a.id
-    and q.kind in ('asleep','test') and q.created_at > now() - interval '90 seconds' order by q.id desc limit 1), 'none'));
+  select q.kind into v_kind from app.push_queue q where q.account_id = a.id
+    and q.kind in ('asleep','test') and q.created_at > now() - interval '90 seconds' order by q.id desc limit 1;
+  if v_kind = 'asleep' and d.status = 'approved' and not app.covered(a.id) then v_kind := 'unpaid'; end if;
+  return jsonb_build_object('kind', coalesce(v_kind, 'none'));
 end $$;
 
 create or replace function public.test_push(p_token text)
@@ -707,30 +740,33 @@ begin
   a := app.auth(p_token);
   if not a.is_admin then return jsonb_build_object('is_admin', false, 'code', a.code); end if;
   perform app.housekeep();
-  return jsonb_build_object('is_admin', true, 'code', a.code, 'name', a.name,
+  return jsonb_build_object('is_admin', true, 'code', a.code, 'name', a.name, 'pay_to', (select pay_phone from app.meta where id = 1),
     'stats', (select jsonb_build_object(
         'passengers', (select count(*) from app.accounts where role = 'passenger'),
-        'drivers', (select count(*) from app.drivers),
+        'drivers', (select count(*) from app.drivers where removed_at is null),
         'approved', (select count(*) from app.drivers where status = 'approved'),
         'pending', (select count(*) from app.drivers where status = 'pending'),
         'online', (select count(*) from app.drivers where online),
         'today_rides', count(*) filter (where r.created_at >= v_t0),
         'today_done', count(*) filter (where r.status = 'completed' and r.ended_at >= v_t0),
         'today_revenue', coalesce(sum(r.price) filter (where r.status = 'completed' and r.ended_at >= v_t0), 0),
-        'today_fees', (select coalesce(sum(amount), 0) from app.daily_fees where day = app.today()),
-        'fees_due', (select coalesce(sum(amount), 0) from app.daily_fees) - (select coalesce(sum(fees_paid), 0) from app.drivers),
-        'fees_paid', (select coalesce(sum(fees_paid), 0) from app.drivers),
+        'today_fees', (select coalesce(sum(amount), 0) from app.daily_fees where paid_at >= v_t0),
+        'fees_paid', (select coalesce(sum(amount), 0) from app.daily_fees),
+        'to_validate', (select count(*) from app.drivers where status = 'approved' and app.pay_day(account_id) is not null),
+        'first_pay', (select min(app.covered_until(account_id)) from app.drivers where status = 'approved'),
         'all_done', count(*) filter (where r.status = 'completed'),
         'all_revenue', coalesce(sum(r.price) filter (where r.status = 'completed'), 0))
       from app.rides r),
     'drivers', coalesce((select jsonb_agg(x order by x->>'created_at' desc) from (
         select jsonb_build_object('id', d.account_id, 'name', ac.name, 'phone', ac.phone, 'code', ac.code,
-          'vehicle', d.vehicle, 'plate', d.plate, 'model', d.model, 'status', d.status, 'online', d.online,
+          'vehicle', d.vehicle, 'plate', d.plate, 'model', d.model, 'online', d.online,
+          'status', case when d.removed_at is null then d.status else 'removed' end,
           'pos_at', d.pos_at, 'push', exists (select 1 from app.push_subs u where u.account_id = d.account_id and u.active),
           'rating', case when d.rating_count > 0 then round(d.rating_sum::numeric / d.rating_count, 1) end,
           'rides', (select count(*) from app.rides z where z.driver_id = d.account_id and z.status = 'completed'),
           'fee', app.fee(d.vehicle), 'free_until', d.free_until,
-          'due', coalesce((select sum(f.amount) from app.daily_fees f where f.driver_id = d.account_id), 0) - d.fees_paid,
+          'covered_until', app.covered_until(d.account_id), 'off', d.off_day is not distinct from app.sub_day(), 'pay_day', app.pay_day(d.account_id),
+          'paid_day', (select max(f.day) from app.daily_fees f where f.driver_id = d.account_id and f.amount > 0 and f.day >= app.today()),
           'created_at', ac.created_at) as x
         from app.drivers d join app.accounts ac on ac.id = d.account_id) s), '[]'::jsonb),
     'rides', coalesce((select jsonb_agg(x order by x->>'created_at' desc) from (
@@ -749,24 +785,52 @@ declare a app.accounts;
 begin
   a := app.auth(p_token);
   if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
-  if p_status not in ('pending','approved','suspended') then raise exception 'BAD_INPUT'; end if;
-  -- Le premier mois gratuit (30 jours) commence à la première validation
-  update app.drivers set status = p_status, online = case when p_status = 'approved' then online else false end,
+  if p_status not in ('pending','approved','suspended','removed') then raise exception 'BAD_INPUT'; end if;
+  -- Le premier mois gratuit (30 jours) commence à la première validation. Retirer n'efface rien : on peut remettre le chauffeur.
+  update app.drivers set status = case when p_status = 'removed' then 'suspended' else p_status end,
+    removed_at = case when p_status = 'removed' then now() end, online = case when p_status = 'approved' then online else false end,
     free_until = case when p_status = 'approved' then coalesce(free_until, app.today() + 30) else free_until end
   where account_id = p_driver;
   if not found then raise exception 'NOT_FOUND'; end if;
+  -- Une course qu'on lui proposait repart tout de suite vers un autre chauffeur
+  if p_status <> 'approved' then
+    update app.rides set offer_expires_at = now() - interval '3 seconds' where offered_to = p_driver and status = 'offered';
+  end if;
   return public.admin_state(p_token);
 end $$;
 
-create or replace function public.admin_payment(p_token text, p_driver uuid, p_amount int)
+-- Retire un chauffeur de la liste des abonnés du jour (jusqu'à 23 h), ou l'y remet. Le paiement enregistré ne change pas.
+create or replace function public.admin_day_access(p_token text, p_driver uuid, p_allowed boolean)
 returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare a app.accounts;
 begin
   a := app.auth(p_token);
   if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
-  if p_amount is null or p_amount < 1 or p_amount > 10000000 then raise exception 'BAD_INPUT'; end if;
-  update app.drivers set fees_paid = fees_paid + p_amount where account_id = p_driver;
+  update app.drivers set off_day = case when p_allowed then null else app.sub_day() end where account_id = p_driver;
   if not found then raise exception 'NOT_FOUND'; end if;
+  if not p_allowed then
+    update app.rides set offer_expires_at = now() - interval '3 seconds' where offered_to = p_driver and status = 'offered';
+  end if;
+  return public.admin_state(p_token);
+end $$;
+
+-- Abonnement reçu (p_paid) ou paiement annulé. p_day : jour affiché à l'administrateur, pour qu'un double appui ne compte qu'une fois
+create or replace function public.admin_subscription(p_token text, p_driver uuid, p_day date, p_paid boolean default true)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts; d app.drivers;
+begin
+  a := app.auth(p_token);
+  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
+  select * into d from app.drivers where account_id = p_driver for update;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  if p_paid then
+    if p_day is null or p_day is distinct from app.pay_day(p_driver) then raise exception 'SUB_CHANGED'; end if;
+    insert into app.daily_fees(driver_id, day, amount) values (p_driver, p_day, app.fee(d.vehicle))
+    on conflict (driver_id, day) do update set amount = excluded.amount, paid_at = now();
+  else
+    update app.daily_fees set amount = 0 where driver_id = p_driver and day = p_day and day >= app.today();
+    if not found then raise exception 'SUB_CHANGED'; end if;
+  end if;
   return public.admin_state(p_token);
 end $$;
 
@@ -977,7 +1041,8 @@ revoke all on function public.driver_action(text, uuid, text) from public;
 revoke all on function public.my_rides(text) from public;
 revoke all on function public.admin_state(text) from public;
 revoke all on function public.admin_set_driver(text, uuid, text) from public;
-revoke all on function public.admin_payment(text, uuid, int) from public;
+revoke all on function public.admin_day_access(text, uuid, boolean) from public;
+revoke all on function public.admin_subscription(text, uuid, date, boolean) from public;
 revoke all on function public.admin_cancel_ride(text, uuid) from public;
 grant execute on function public.whoami(text) to anon, authenticated;
 grant execute on function public.register(text, text, text, text, text, text, text, text) to anon, authenticated;
@@ -991,5 +1056,6 @@ grant execute on function public.driver_action(text, uuid, text) to anon, authen
 grant execute on function public.my_rides(text) to anon, authenticated;
 grant execute on function public.admin_state(text) to anon, authenticated;
 grant execute on function public.admin_set_driver(text, uuid, text) to anon, authenticated;
-grant execute on function public.admin_payment(text, uuid, int) to anon, authenticated;
+grant execute on function public.admin_day_access(text, uuid, boolean) to anon, authenticated;
+grant execute on function public.admin_subscription(text, uuid, date, boolean) to anon, authenticated;
 grant execute on function public.admin_cancel_ride(text, uuid) to anon, authenticated;

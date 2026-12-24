@@ -74,6 +74,7 @@ async function ring() {
   }
   if (a.kind === 'cancel') { await tellPage({ hush: true }); return show(en ? 'Ride cancelled' : 'Course annulée', en ? 'The passenger no longer needs a taxi. You are still online.' : 'Le passager n’a plus besoin de taxi. Vous restez en ligne.', { vibrate: [300, 150, 300] }); }
   if (a.kind === 'asleep') return show(en ? 'You are now offline' : 'Vous êtes passé hors ligne', en ? 'Adeeg was not opened for an hour. Tap here to receive rides again.' : 'Adeeg n’a pas été ouvert depuis une heure. Touchez ici pour recevoir de nouveau des courses.', { vibrate: [300, 150, 300], requireInteraction: true, data: { wake: true } });
+  if (a.kind === 'unpaid') return show(en ? 'You are now offline' : 'Vous êtes passé hors ligne', en ? 'Your subscription is not active. Open Adeeg to see why.' : 'Votre abonnement n’est pas actif. Ouvrez Adeeg pour en savoir plus.', { vibrate: [300, 150, 300], requireInteraction: true });
   if (a.kind === 'test') {
     const paged = await tellPage({ ring: 10000 });
     return insist(en ? 'It works!' : 'La sonnerie marche !', en ? 'This is how your phone will announce a ride.' : 'Votre téléphone vous préviendra comme ceci à chaque course.', {}, paged, 2, async () => true);

@@ -268,9 +268,9 @@ const T = {
     history: 'Mes courses', noHistory: 'Aucune course pour l’instant.', st_completed: 'Terminée', st_cancelled: 'Annulée', st_no_driver: 'Sans chauffeur',
     menuProfile: 'Changer de profil', menuLang: 'English', menuHelp: 'Comment ça marche', menuCode: 'Code du compte', close: 'Fermer',
     help: 'Le passager choisit sa destination et voit le prix avant de commander. Le prix se calcule depuis sa position. La course est proposée au chauffeur libre le plus proche, qui a 40 secondes pour accepter ; sinon elle passe au suivant. Les bajaaj circulent uniquement à Balbala : ailleurs, l’app propose un taxi. Pendant ce pilote, le passager paie en espèces et le chauffeur garde tout le prix de la course.',
-    feeTitle: 'Combien paie le chauffeur ?', feeRule: 'Aucune commission sur vos courses. Les 30 premiers jours sont gratuits. Ensuite : 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj, seulement les jours où vous terminez au moins une course.',
+    feeTitle: 'Combien paie le chauffeur ?', feeRule: 'Aucune commission sur vos courses. Les 30 premiers jours sont gratuits. Ensuite, l’abonnement est de 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj. Payez chaque jour par Waafi{n}, entre 20 h et 22 h. Adeeg valide vers 23 h. Sans paiement, l’application est bloquée à partir de 23 h et toute la journée suivante.',
     pending: 'Compte en attente de validation', pendingSub: 'L’équipe Adeeg doit vérifier votre véhicule avant votre première course. Donnez-lui ce code :',
-    suspended: 'Compte suspendu', suspendedSub: 'Contactez l’équipe Adeeg.',
+    suspended: 'Compte suspendu', suspendedSub: 'Contactez l’équipe Adeeg.', removed: 'Compte chauffeur retiré', removedSub: 'Vous ne recevez plus de courses. Pour toute question, contactez l’équipe Adeeg.',
     isOnline: 'En ligne', isOffline: 'Hors ligne', goOnline: 'Passer en ligne', goOffline: 'Passer hors ligne',
     keepOpen: 'Gardez Adeeg ouvert à l’écran pour recevoir les courses.',
     stayTitle: 'Laissez cette page à l’écran', stay: 'Si vous ouvrez une autre application ou éteignez l’écran, vous passez hors ligne et ne recevez plus de courses.',
@@ -279,7 +279,8 @@ const T = {
     ringDenied: 'Les notifications sont bloquées. Dans Chrome, touchez le symbole à gauche de l’adresse, puis Autorisations, Notifications, Autoriser.', ringIos: 'Sur iPhone : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite Adeeg depuis cette icône pour que votre téléphone sonne.',
     awayTitle: 'Vous étiez hors ligne pendant {n} min', awayBack: 'Adeeg n’était plus à l’écran. Vous êtes de nouveau en ligne.',
     closedTitle: 'Vous êtes hors ligne', closed: 'Adeeg a été fermé il y a {n} min. Appuyez sur « Passer en ligne » pour recevoir des courses.', needPos: 'Votre position est nécessaire pour recevoir des courses.',
-    today: 'Aujourd’hui', rides: 'courses', earned: 'encaissé', feeToday: 'tarif du jour', free: 'Gratuit', freeUntil: 'Gratuit jusqu’au {d}. Ensuite {p} par jour avec course.', due: 'À verser à Adeeg : {p}',
+    today: 'Aujourd’hui', rides: 'courses', earned: 'encaissé', sub: 'abonnement', free: 'Gratuit', paid: 'Payé', unpaid: 'Non payé', freeUntil: 'Gratuit jusqu’au {d}. Ensuite : {p} par jour, à payer par Waafi chaque jour entre 20 h et 22 h.', paidUntil: 'Abonnement payé jusqu’au {d}.',
+    payTitle: 'À payer ce soir : {p}', payTo: ' au {n}', paySub: 'Payez par Waafi{n}, entre 20 h et 22 h. Validation vers 23 h. Sans paiement, vous ne recevez plus de courses à partir de 23 h et toute la journée de demain.', offShort: 'Retiré', offTitle: 'Accès retiré pour aujourd’hui', offSub: 'L’équipe Adeeg vous a retiré de la liste des abonnés du jour. Vous ne recevez pas de courses jusqu’à 23 h. Pour toute question, contactez l’équipe Adeeg.', unpaidTitle: 'Abonnement non validé', unpaidSub: 'Vous ne recevez pas de courses. Payez {p} par Waafi{n}, entre 20 h et 22 h. Validation vers 23 h, pour la journée suivante.', waitTitle: 'Validation en cours', waitSub: 'Adeeg valide les paiements vers 23 h. Si vous avez payé {p} par Waafi{n} avant 22 h, laissez cette page ouverte : vous repasserez en ligne tout seul.',
     newRide: 'Nouvelle course !', paxAt: 'Passager à {k} km', trip: 'Trajet {k} km · espèces', accept: 'Accepter', decline: 'Refuser',
     tooLate: 'Trop tard : la course est partie vers un autre chauffeur.',
     goPick: 'Allez chercher {n}', route: 'Itinéraire', arrivedBtn: 'Je suis arrivé', waiting: '{n} vous attend', startBtn: 'Démarrer la course',
@@ -329,9 +330,9 @@ const T = {
     history: 'My rides', noHistory: 'No rides yet.', st_completed: 'Completed', st_cancelled: 'Cancelled', st_no_driver: 'No driver',
     menuProfile: 'Switch profile', menuLang: 'Français', menuHelp: 'How it works', menuCode: 'Account code', close: 'Close',
     help: 'The passenger picks a destination and sees the price before ordering. The price is measured from the passenger’s location. The ride goes to the nearest free driver, who has 40 seconds to accept; otherwise it moves to the next one. Bajaaj may only drive in Balbala: elsewhere the app offers a taxi. During this pilot the passenger pays in cash and the driver keeps the full fare.',
-    feeTitle: 'What does the driver pay?', feeRule: 'No commission on your rides. The first 30 days are free. After that: 200 FDJ a day for a taxi, 100 FDJ for a bajaaj, only on days when you complete at least one ride.',
+    feeTitle: 'What does the driver pay?', feeRule: 'No commission on your rides. The first 30 days are free. After that, the subscription is 200 FDJ a day for a taxi, 100 FDJ for a bajaaj. Pay every day with Waafi{n}, between 8 pm and 10 pm. Adeeg validates it around 11 pm. Without payment, the app is blocked from 11 pm and all the next day.',
     pending: 'Account awaiting approval', pendingSub: 'The Adeeg team must check your vehicle before your first ride. Give them this code:',
-    suspended: 'Account suspended', suspendedSub: 'Please contact the Adeeg team.',
+    suspended: 'Account suspended', suspendedSub: 'Please contact the Adeeg team.', removed: 'Driver account removed', removedSub: 'You no longer receive rides. For any question, contact the Adeeg team.',
     isOnline: 'Online', isOffline: 'Offline', goOnline: 'Go online', goOffline: 'Go offline',
     keepOpen: 'Keep Adeeg open on screen to receive rides.',
     stayTitle: 'Keep this page on screen', stay: 'If you open another app or turn the screen off, you go offline and stop receiving rides.',
@@ -340,7 +341,8 @@ const T = {
     ringDenied: 'Notifications are blocked. In Chrome, tap the symbol left of the address, then Permissions, Notifications, Allow.', ringIos: 'On iPhone: tap Share, then “Add to Home Screen”. Then open Adeeg from that icon so your phone can ring.',
     awayTitle: 'You were offline for {n} min', awayBack: 'Adeeg was no longer on screen. You are online again.',
     closedTitle: 'You are offline', closed: 'Adeeg was closed {n} min ago. Tap “Go online” to receive rides.', needPos: 'Your location is needed to receive rides.',
-    today: 'Today', rides: 'rides', earned: 'earned', feeToday: 'today’s fee', free: 'Free', freeUntil: 'Free until {d}. Then {p} per day with a ride.', due: 'To pay to Adeeg: {p}',
+    today: 'Today', rides: 'rides', earned: 'earned', sub: 'subscription', free: 'Free', paid: 'Paid', unpaid: 'Not paid', freeUntil: 'Free until {d}. Then {p} a day, to pay with Waafi every day between 8 pm and 10 pm.', paidUntil: 'Subscription paid until {d}.',
+    payTitle: 'To pay tonight: {p}', payTo: ' to {n}', paySub: 'Pay with Waafi{n}, between 8 pm and 10 pm. Validated around 11 pm. Without payment, you stop receiving rides from 11 pm and all day tomorrow.', offShort: 'Removed', offTitle: 'Access removed for today', offSub: 'The Adeeg team removed you from today’s subscribers. You will not receive rides until 11 pm. For any question, contact the Adeeg team.', unpaidTitle: 'Subscription not validated', unpaidSub: 'You are not receiving rides. Pay {p} with Waafi{n}, between 8 pm and 10 pm. Validated around 11 pm, for the following day.', waitTitle: 'Validation in progress', waitSub: 'Adeeg validates payments around 11 pm. If you paid {p} with Waafi{n} before 10 pm, keep this page open: you will go back online by yourself.',
     newRide: 'New ride!', paxAt: 'Passenger {k} km away', trip: 'Trip {k} km · cash', accept: 'Accept', decline: 'Decline',
     tooLate: 'Too late: the ride went to another driver.',
     goPick: 'Pick up {n}', route: 'Directions', arrivedBtn: 'I’ve arrived', waiting: '{n} is waiting for you', startBtn: 'Start ride',
@@ -359,13 +361,13 @@ if (!BAJAAJ_ON) {
   Object.assign(T.fr, {
     tagline: 'Votre taxi à Djibouti, au juste prix.', choosePassengerSub: 'Un taxi, prix affiché avant de commander',
     help: T.fr.help.replace(' Les bajaaj circulent uniquement à Balbala : ailleurs, l’app propose un taxi.', ''),
-    feeRule: 'Aucune commission sur vos courses. Les 30 premiers jours sont gratuits. Ensuite : 200 FDJ par jour, seulement les jours où vous terminez au moins une course.',
+    feeRule: 'Aucune commission sur vos courses. Les 30 premiers jours sont gratuits. Ensuite, l’abonnement est de 200 FDJ par jour. Payez chaque jour par Waafi{n}, entre 20 h et 22 h. Adeeg valide vers 23 h. Sans paiement, l’application est bloquée à partir de 23 h et toute la journée suivante.',
     e_BAJAAJ_OFF: 'Adeeg commence avec les taxis. Les bajaaj arriveront plus tard.'
   });
   Object.assign(T.en, {
     tagline: 'Your taxi in Djibouti, at a fair price.', choosePassengerSub: 'A taxi, price shown before you order',
     help: T.en.help.replace(' Bajaaj may only drive in Balbala: elsewhere the app offers a taxi.', ''),
-    feeRule: 'No commission on your rides. The first 30 days are free. After that: 200 FDJ a day, only on days when you complete at least one ride.',
+    feeRule: 'No commission on your rides. The first 30 days are free. After that, the subscription is 200 FDJ a day. Pay every day with Waafi{n}, between 8 pm and 10 pm. Adeeg validates it around 11 pm. Without payment, the app is blocked from 11 pm and all the next day.',
     e_BAJAAJ_OFF: 'Adeeg starts with taxis. Bajaaj will come later.'
   });
 }
@@ -385,6 +387,11 @@ const t = (k, vars) => {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fdj = n => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US').format(n || 0) + ' FDJ';
 const djToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+// Une journée d'abonnement va de 23 h à 23 h (app.sub_day côté serveur)
+const djDay = plus => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + plus));
+const subOk = d => !d.off && !!d.covered_until && djDay(3600e3) <= d.covered_until;
+const payTo = () => { const n = S.me && S.me.driver && S.me.driver.pay_to; return n ? t('payTo', { n: n.replace(/(..)(?=.)/g, '$1\u00a0') }) : ''; }; // numéro Waafi, connu seulement après l'inscription
+const feeRule = () => t('feeRule', { n: payTo() });
 const dayName = d => new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 const num1 = n => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 1 }).format(n || 0);
 const $ = id => document.getElementById(id);
@@ -795,24 +802,28 @@ function viewDriver() {
     return { key: 'ddone:' + r.id + ':' + lang, html: `<div class="center"><h2>${esc(t('collect', { p: fdj(r.price) }))}</h2><div class="big">${esc(fdj(r.price))}</div><p class="muted">${esc(t('collectSub'))}</p></div><button class="cta" data-act="done-ok">${esc(t('ok'))}</button>` };
   }
   if (d.status === 'pending') {
-    return { key: 'dpend:' + lang, html: `<h2>${esc(t('pending'))}</h2><p class="muted">${esc(t('pendingSub'))}</p><div class="big">${esc(me.code || '')}</div><div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(t('feeRule'))}</div>` };
+    return { key: 'dpend:' + lang, html: `<h2>${esc(t('pending'))}</h2><p class="muted">${esc(t('pendingSub'))}</p><div class="big">${esc(me.code || '')}</div><div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(feeRule())}</div>` };
   }
-  if (d.status === 'suspended') {
-    return { key: 'dsusp:' + lang, html: `<h2>${esc(t('suspended'))}</h2><p class="muted">${esc(t('suspendedSub'))}</p>` };
+  if (d.status === 'suspended' || d.status === 'removed') {
+    return { key: 'dsusp:' + d.status + lang, html: `<h2>${esc(t(d.status))}</h2><p class="muted">${esc(t(d.status + 'Sub'))}</p>` };
   }
-  const td = S.today || { rides: 0, earned: 0, fee: 0 };
-  const isFree = d.free_until && djToday() <= d.free_until;
+  const td = S.today || { rides: 0, earned: 0 };
+  // Abonnement : gratuit, puis payé chaque soir pour le lendemain (dernier jour couvert : covered_until)
+  const now = djToday(), covered = subOk(d), isFree = covered && d.covered_until === d.free_until, tonight = covered && d.covered_until === now, p = fdj(d.fee), n = payTo();
+  const why = d.off ? 'off' : !covered && djDay(0) === d.covered_until ? 'wait' : 'unpaid'; // wait : entre 23 h et minuit : le paiement du soir est peut-être en cours de validation
   const on = S.wantOnline;
   const baj = d.vehicle === 'bajaaj', out = baj && !!myPos() && !inBalbala(myPos());
-  return { key: 'didle:' + lang + ':' + baj + ':' + out + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + td.fee + ':' + S.due + ':' + isFree + ':' + S.away + ':' + S.push + ':' + S.sound, html: `
+  return { key: 'didle:' + lang + ':' + baj + ':' + out + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + d.covered_until + now + covered + d.off + ':' + S.away + ':' + S.push + ':' + S.sound, html: `
     <h2><span class="led${S.online ? ' on' : ''}"></span>${esc(S.online ? t('isOnline') : t('isOffline'))}</h2>
     ${S.away ? `<div class="alert red" role="alert"><b>${esc(t(on ? 'awayTitle' : 'closedTitle', { n: S.away }))}</b>${esc(t(on ? 'awayBack' : 'closed', { n: S.away }))}</div>` : ''}
-    ${on && myPos() ? ringBox() : `<p class="hint">${esc(myPos() ? t('keepOpen') : t('needPos'))}</p>`}
+    ${covered ? '' : `<div class="alert red" role="alert"><b>${esc(t(why + 'Title'))}</b>${esc(t(why + 'Sub', { p, n }))}</div>`}
+    ${tonight ? `<div class="alert"><b>${esc(t('payTitle', { p }))}</b>${esc(t('paySub', { n }))}</div>` : ''}
+    ${!covered ? '' : on && myPos() ? ringBox() : `<p class="hint">${esc(myPos() ? t('keepOpen') : t('needPos'))}</p>`}
     ${baj ? `<p class="${out ? 'err' : 'hint'}">${esc(t(out ? 'bajOut' : 'bajDriver'))}</p>` : ''}
-    <button class="cta ${on ? 'grey' : 'green'}" data-act="${on ? 'go-offline' : 'go-online'}">${esc(on ? t('goOffline') : t('goOnline'))}</button>
+    ${covered ? `<button class="cta ${on ? 'grey' : 'green'}" data-act="${on ? 'go-offline' : 'go-online'}">${esc(on ? t('goOffline') : t('goOnline'))}</button>` : ''}
     ${!myPos() ? `<button class="ghost" data-act="set-mypos">${esc(t('setMyPos'))}</button>` : ''}
-    <div class="stats"><div class="stat"><b>${esc(td.rides)}</b><small>${esc(t('rides'))}</small></div><div class="stat"><b>${esc(fdj(td.earned))}</b><small>${esc(t('earned'))}</small></div><div class="stat"><b>${esc(isFree ? t('free') : fdj(td.fee))}</b><small>${esc(t('feeToday'))}</small></div></div>
-    <p class="due">${esc(isFree ? t('freeUntil', { d: dayName(d.free_until), p: fdj(d.fee) }) : '')}${isFree && S.due > 0 ? '<br>' : ''}${esc(!isFree || S.due > 0 ? t('due', { p: fdj(S.due) }) : '')}</p>` };
+    <div class="stats"><div class="stat"><b>${esc(td.rides)}</b><small>${esc(t('rides'))}</small></div><div class="stat"><b>${esc(fdj(td.earned))}</b><small>${esc(t('earned'))}</small></div><div class="stat"><b>${esc(t(d.off ? 'offShort' : isFree ? 'free' : covered ? 'paid' : 'unpaid'))}</b><small>${esc(t('sub'))}</small></div></div>
+    ${covered ? `<p class="due">${esc(isFree ? t('freeUntil', { d: dayName(d.free_until), p }) : t('paidUntil', { d: dayName(d.covered_until) }))}</p>` : ''}` };
 }
 
 let lastKey = '';
@@ -895,7 +906,7 @@ function regForm(role) {
       <p class="hint" id="bajNote" ${d.vehicle === 'bajaaj' ? '' : 'hidden'}>${esc(t('bajDriver'))}</p>` : ''}
       <label class="f" for="fPlate">${esc(t('plate'))}</label><input class="inp" id="fPlate" maxlength="15" autocapitalize="characters" placeholder="${esc(t('platePh'))}" value="${esc(d.plate || '')}">
       <label class="f" for="fModel">${esc(t('model'))}</label><input class="inp" id="fModel" maxlength="40" placeholder="${esc(t('modelPh'))}" value="${esc(d.model || '')}">
-      <div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(t('feeRule'))}</div>` : ''}
+      <div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(feeRule())}</div>` : ''}
       <label class="consent"><input type="checkbox" id="fConsent" ${S.me ? 'checked' : ''}><span>${esc(t('consent'))}</span></label>
       <div class="err" id="regErr"></div>
       <button class="cta" id="regBtn" type="submit">${esc(t('continue'))}</button>
@@ -935,7 +946,7 @@ function menuScreen() {
     <button data-act="help">${esc(t('menuHelp'))}<span>›</span></button></div>
     <p class="pilot">${esc(t('menuCode'))} : <b>${esc((S.me && S.me.code) || '')}</b> · ${esc((S.me && S.me.phone) || '')}</p><p class="pilot">${esc(t('pilotNote'))}</p>`, 'menu');
 }
-function helpScreen() { showScreen(`<button class="back" data-act="close">${esc(t('back'))}</button><h2>${esc(t('menuHelp'))}</h2><p>${esc(t('help'))}</p><div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(t('feeRule'))}</div><p class="pilot">${esc(t('pilotNote'))}</p>`, 'help'); }
+function helpScreen() { showScreen(`<button class="back" data-act="close">${esc(t('back'))}</button><h2>${esc(t('menuHelp'))}</h2><p>${esc(t('help'))}</p><div class="fee"><b>${esc(t('feeTitle'))}</b>${esc(feeRule())}</div><p class="pilot">${esc(t('pilotNote'))}</p>`, 'help'); }
 
 // ---------- Actions ----------
 function setMode(m) { S.mode = m; lastKey = ''; fitKey = ''; S.centered = false; S.confirmCancel = false; if (m !== 'driver') { S.wantOnline = false; liveAudio(false); keepAwake(false); } }
@@ -987,7 +998,7 @@ async function playSound(src) {
   }
   if (snd.src !== src) { snd.src = src; snd.volume = 1; }
   sessionInfo();
-  try { await snd.play(); return true; } catch (e) { if (e && e.name === 'AbortError') return !snd.paused; setSound(false); return false; }
+  try { await snd.play(); return true; } catch (e) { if (e && e.name === 'AbortError') return !!snd && !snd.paused; setSound(false); return false; }
 }
 function setSound(v) { if (S.sound !== v) { S.sound = v; if (S.mode) render(); } }
 // À appeler dans un appui du doigt : le navigateur n'autorise le son qu'après un geste
@@ -1255,7 +1266,7 @@ async function pollDriver() {
     if (S.wantOnline) { keepAwake(true); liveAudio(true); } else checkAway(true, r.push);
   }
   if (S.wantOnline && r.online) store.set(BEAT, String(Date.now()));
-  S.me = r.me; S.online = r.online; S.today = r.today; S.due = r.due; S.dride = r.ride;
+  S.me = r.me; S.online = r.online; S.today = r.today; S.dride = r.ride;
   const prev = S.offer;
   S.offer = r.offer;
   if (prev && !S.offer) { clearAlerts(); stopRing(); }
@@ -1265,9 +1276,13 @@ async function pollDriver() {
     if (!prev || prev.id !== S.offer.id) { S.offerTotal = Math.max(1, S.offer.offer_left || 40); S.offerDeadline = deadline; if (!ringEnd || ringFor !== S.offer.id) startRing(S.offerTotal * 1000, S.offer.id).then(ok => { if (!ok) { ding(0); ding(0.7); } }); }
     else S.offerDeadline = Math.min(S.offerDeadline, deadline);
   }
-  if (S.me && S.me.driver && S.me.driver.status !== 'approved') S.wantOnline = false;
+  const me = S.me && S.me.driver, stop = me && me.status === 'approved' && !subOk(me) && !S.dride;
+  // Abonnement non validé : on garde le souhait d'être en ligne deux heures, pour revenir tout seul dès la validation
+  S.lapse = stop ? S.lapse || Date.now() : 0;
+  if (stop) S.away = null;
+  if (me && S.wantOnline && (me.status !== 'approved' || (stop && Date.now() - S.lapse > 2 * 3600e3))) { S.wantOnline = false; liveAudio(false); keepAwake(false); }
   render();
-  return !(S.wantOnline || S.dride || S.offer) ? 20000 : document.hidden && !S.offer ? 15000 : 4000;
+  return stop || !(S.wantOnline || S.dride || S.offer) ? 20000 : document.hidden && !S.offer ? 15000 : 4000;
 }
 function resetAccount() {
   store.del('adeeg.token'); store.del('adeeg.ride');

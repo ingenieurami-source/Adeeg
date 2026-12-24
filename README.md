@@ -5,7 +5,7 @@ Les bajaaj sont prévus dans une deuxième étape : tout est prêt, mais désact
 Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 
 - `index.html` : l'application passager et chauffeur (français et anglais)
-- `admin.html` : l'espace d'administration (validation des chauffeurs, courses, versements)
+- `admin.html` : l'espace d'administration (chauffeurs, abonnements, courses, quartiers)
 - `supabase/schema.sql` : la base de données et toute la logique des courses
 - `vendor/` : Leaflet 1.9.4 (carte), servi depuis le site lui-même
 - `lieux.js` : quartiers et lieux de la recherche (nom, position, autres orthographes dans `alt`, `top: 1` pour ceux affichés d'office). Après une modification, augmenter le numéro `lieux.js?v=…` dans `index.html` et `admin.html`
@@ -22,9 +22,12 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 2. La course est proposée au chauffeur libre le plus proche (véhicule du bon type, validé, en ligne, à moins de 15 km).
    Il a 40 secondes pour accepter, sinon elle passe au suivant. Sans réponse au bout de 3 minutes, la recherche s'arrête.
 3. Le chauffeur va chercher le passager, démarre puis termine la course. Le passager paie en espèces et note le chauffeur.
-4. Aucune commission sur les courses. Le chauffeur paie un tarif journalier : 200 FDJ pour un taxi, 100 FDJ pour un bajaaj,
-   dû seulement les jours où il termine au moins une course, et gratuit les 30 premiers jours après sa validation.
-   L'administration enregistre les versements. Montants : fonction `app.fee` ; durée gratuite : `admin_set_driver`.
+4. Aucune commission sur les courses. Le chauffeur paie un abonnement : 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj,
+   après 30 jours gratuits à partir de sa validation. Il paie par Waafi entre 20 h et 22 h ; l'administrateur vérifie et valide avant 23 h
+   (`admin_subscription`, section « Abonnements à valider »). Une journée d'abonnement va de 23 h à 23 h (`app.sub_day`) : à 23 h, un chauffeur
+   non validé passe hors ligne et ne reçoit plus de courses. Une course en cours va jusqu'au bout. La liste « Abonnés du jour » permet de couper l'accès d'un chauffeur jusqu'à 23 h (`admin_day_access`, `drivers.off_day`), sans toucher à son paiement. Montants : `app.fee`.
+   Le numéro Waafi affiché aux chauffeurs est dans la base, pas dans ce dépôt public : `update app.meta set pay_phone = '77…' where id = 1;`
+5. L'administrateur peut suspendre ou retirer un chauffeur. Retirer n'efface rien (`drivers.removed_at`) : liste « Retirés », bouton « Remettre ce chauffeur ».
 
 ## Architecture
 
@@ -77,8 +80,7 @@ Avant cela : limites de la zone de Balbala confirmées par le ministère et prix
 ## Limites connues du pilote
 
 - Pas de vérification du numéro par SMS.
-- Paiement en espèces uniquement ; l'intégration WaafiPay reste à faire côté serveur (Edge Function), avec les clés gardées en secret.
-- Le chauffeur doit garder la page ouverte à l'écran : un navigateur en arrière-plan ne reçoit plus les courses.
+- Le passager paie en espèces. Les abonnements Waafi sont vérifiés à la main ; l'intégration WaafiPay reste à faire côté serveur (Edge Function), avec les clés gardées en secret.
 - La distance est à vol d'oiseau × 1,35, pas un vrai itinéraire routier.
 - Les repères de la liste de destinations sont relevés sur OpenStreetMap ; celui de PK12 est à confirmer sur place.
 - Les tuiles de carte viennent d'OpenStreetMap, ce qui convient à un essai ; pour un vrai lancement, prendre un fournisseur de tuiles.
@@ -86,6 +88,6 @@ Avant cela : limites de la zone de Balbala confirmées par le ministère et prix
 
 ## Pour la version suivante
 
-Ajouter le paiement WaafiPay, la vérification par SMS, les notifications quand l'application est fermée,
+Ajouter le paiement WaafiPay, la vérification par SMS,
 puis publier sur Google Play (application native ou web emballée).
 Le cahier des charges d'Adeeg détaille le reste.
