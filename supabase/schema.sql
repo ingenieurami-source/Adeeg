@@ -87,7 +87,8 @@ create index rides_offered_idx on app.rides(offered_to) where status = 'offered'
 
 create table app.meta (id int primary key, last_run timestamptz not null,
   pay_phone text, -- numéro Waafi qui reçoit les abonnements : à écrire dans la base, jamais dans ce dépôt public
-  free_end date not null default current_date + 30); -- dernier jour du mois gratuit, le même pour tous les chauffeurs
+  free_end date not null default current_date + 30, -- dernier jour du mois gratuit, le même pour tous les chauffeurs ; à lire avec app.free_end()
+  free_auto boolean not null default false); -- un mois de plus à chaque échéance, jusqu'à ce que l'administrateur l'arrête
 insert into app.meta(id, last_run) values (1, now() - interval '1 day');
 
 -- Mot de passe de l'espace administrateur : seule l'empreinte est gardée, le mot de passe est illisible
@@ -225,9 +226,20 @@ create or replace function app.sub_day() -- journée d'abonnement en cours : apr
 returns date language sql stable set search_path = app, pg_temp as $$
   select (app.dj_now() + interval '1 hour')::date
 $$;
+-- Fin du mois gratuit. Avec la prolongation automatique, le jour où la date arrive, elle passe au même jour du mois suivant
+create or replace function app.free_end()
+returns date language sql stable security definer set search_path = app, pg_temp as $$
+  select case when m.free_auto and m.free_end <= app.today() then
+      case when (m.free_end + make_interval(months => n))::date > app.today() then (m.free_end + make_interval(months => n))::date
+           else (m.free_end + make_interval(months => n + 1))::date end
+    else m.free_end end
+  from app.meta m, lateral (select ((extract(year from app.today()) - extract(year from m.free_end)) * 12
+    + extract(month from app.today()) - extract(month from m.free_end))::int as n) k
+  where m.id = 1
+$$;
 create or replace function app.covered_until(p_account uuid) -- dernier jour gratuit ou payé
 returns date language sql stable security definer set search_path = app, pg_temp as $$
-  select greatest((select free_end from app.meta where id = 1),
+  select greatest(app.free_end(),
     (select max(f.day) from app.daily_fees f where f.driver_id = p_account and f.amount > 0))
 $$;
 create or replace function app.covered(p_account uuid)
@@ -250,8 +262,8 @@ returns jsonb language sql stable security definer set search_path = app, pg_tem
     'name', a.name, 'phone', a.phone, 'lang', a.lang,
     'driver', (select jsonb_build_object('vehicle', d.vehicle, 'plate', d.plate, 'model', d.model,
         'status', case when d.removed_at is null then d.status else 'removed' end, 'online', d.online,
-        'fee', app.fee(d.vehicle), 'free_until', (select free_end from app.meta where id = 1), 'covered_until', app.covered_until(d.account_id),
-        'pay_to', (select pay_phone from app.meta where id = 1),
+        'fee', app.fee(d.vehicle), 'free_until', app.free_end(), 'free_auto', (select free_auto from app.meta where id = 1),
+        'covered_until', app.covered_until(d.account_id), 'pay_to', (select pay_phone from app.meta where id = 1),
         'rating', case when d.rating_count > 0 then round(d.rating_sum::numeric / d.rating_count, 1) end,
         'rating_count', d.rating_count)
       from app.drivers d where d.account_id = a.id))
@@ -669,7 +681,7 @@ end $$;
 -- Ce que l'application affiche avant l'inscription
 create or replace function public.app_info(p_token text default null)
 returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
-  select jsonb_build_object('free_end', free_end) from app.meta where id = 1
+  select jsonb_build_object('free_end', app.free_end(), 'free_auto', free_auto) from app.meta where id = 1
 $$;
 create or replace function public.push_key(p_token text default null)
 returns text language sql stable security definer set search_path = app, pg_temp as $$
@@ -777,7 +789,7 @@ begin
   if not a.is_admin then return jsonb_build_object('is_admin', false, 'code', a.code); end if;
   perform app.housekeep();
   return jsonb_build_object('is_admin', true, 'code', a.code, 'name', a.name, 'pay_to', (select pay_phone from app.meta where id = 1),
-    'free_end', (select free_end from app.meta where id = 1),
+    'free_end', app.free_end(), 'free_auto', (select free_auto from app.meta where id = 1),
     'stats', (select jsonb_build_object(
         'passengers', (select count(*) from app.accounts where role = 'passenger'),
         'drivers', (select count(*) from app.drivers where removed_at is null),
@@ -800,7 +812,7 @@ begin
           'pos_at', d.pos_at, 'push', exists (select 1 from app.push_subs u where u.account_id = d.account_id and u.active),
           'rating', case when d.rating_count > 0 then round(d.rating_sum::numeric / d.rating_count, 1) end,
           'rides', (select count(*) from app.rides z where z.driver_id = d.account_id and z.status = 'completed'),
-          'fee', app.fee(d.vehicle), 'free_until', (select free_end from app.meta where id = 1),
+          'fee', app.fee(d.vehicle), 'free_until', app.free_end(),
           'covered_until', app.covered_until(d.account_id), 'pay_day', app.pay_day(d.account_id),
           'paid_day', (select max(f.day) from app.daily_fees f where f.driver_id = d.account_id and f.amount > 0 and f.day >= app.today()),
           'created_at', ac.created_at) as x
@@ -843,6 +855,18 @@ begin
   if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
   if p_date is null or p_date < app.sub_day() or p_date > app.today() + 366 then raise exception 'BAD_DATE'; end if;
   update app.meta set free_end = p_date where id = 1;
+  return public.admin_state(p_token);
+end $$;
+
+-- Prolongation automatique du mois gratuit. À l'arrêt, la date du moment devient la date de fin
+create or replace function public.admin_free_auto(p_token text, p_on boolean)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts;
+begin
+  a := app.auth(p_token);
+  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
+  if p_on is null then raise exception 'BAD_INPUT'; end if;
+  update app.meta set free_end = app.free_end(), free_auto = p_on where id = 1;
   return public.admin_state(p_token);
 end $$;
 
@@ -1044,12 +1068,14 @@ revoke all on all functions in schema app from public, anon, authenticated;
 revoke all on function public.push_key(text) from public;
 revoke all on function public.app_info(text) from public;
 revoke all on function public.admin_set_free_end(text, date) from public;
+revoke all on function public.admin_free_auto(text, boolean) from public;
 revoke all on function public.save_push(text, text) from public;
 revoke all on function public.driver_alert(text) from public;
 revoke all on function public.test_push(text) from public;
 grant execute on function public.push_key(text) to anon, authenticated;
 grant execute on function public.app_info(text) to anon, authenticated;
 grant execute on function public.admin_set_free_end(text, date) to anon, authenticated;
+grant execute on function public.admin_free_auto(text, boolean) to anon, authenticated;
 grant execute on function public.save_push(text, text) to anon, authenticated;
 grant execute on function public.driver_alert(text) to anon, authenticated;
 grant execute on function public.test_push(text) to anon, authenticated;

@@ -343,14 +343,19 @@ function todoPage(s, ds) {
 function freeBox() {
   const f = D.free_end, y = ' ' + f.slice(0, 4);
   return `<h2>Mois gratuit</h2><div class="card subs">${confirm && confirm.kind === 'free'
-    ? `<p>Choisissez le dernier jour gratuit. Tous les chauffeurs seront gratuits jusqu’à cette date. Ensuite, ils paient chaque soir, les nouveaux aussi.</p>
+    ? `<p>Choisissez le dernier jour gratuit. Tous les chauffeurs seront gratuits jusqu’à cette date. ${D.free_auto ? 'Ce jour-là, un mois de plus s’ajoutera, sauf si vous arrêtez la prolongation.' : 'Ensuite, ils paient chaque soir, les nouveaux aussi.'}</p>
       <div class="addp"><input id="fend" type="date" aria-label="Dernier jour gratuit" min="${subDay()}" value="${f >= subDay() ? f : subDay()}"><button class="btn ok" data-a="free-save" type="button">Enregistrer</button><button class="btn" data-a="no" type="button">Annuler</button></div><div class="err" id="ferr" role="alert"></div>`
-    : `<p>${f >= subDay() ? `Gratuit pour tous jusqu’au <b>${esc(dayText(f) + y)}</b>. Ensuite, tous les chauffeurs paient chaque soir, les nouveaux aussi.` : `Terminé le <b>${esc(dayText(f) + y)}</b>. Un nouveau chauffeur s’abonne tout de suite, comme les anciens.`}</p>
-      <button class="btn" data-a="free-edit" type="button">Changer la date</button>`}</div>`;
+    : confirm && confirm.kind === 'free-auto'
+    ? `<p>${D.free_auto ? `<b>Arrêter la prolongation ?</b> Le dernier jour gratuit sera le ${esc(dayText(f) + y)}. Les chauffeurs commenceront à payer ce soir-là, entre 20 h et 22 h. Prévenez-les.`
+      : `<b>Prolonger d’un mois à chaque échéance ?</b> ${f >= subDay() ? '' : 'Tous les chauffeurs redeviennent gratuits. '}Personne ne paiera tant que vous n’arrêterez pas la prolongation.`}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" data-a="no" type="button">Non</button><button class="btn ok" data-a="free-auto" type="button">${D.free_auto ? 'Oui, arrêter' : 'Oui, prolonger'}</button></div>`
+    : `<p>${D.free_auto ? `Gratuit pour tous jusqu’au <b>${esc(dayText(f) + y)}</b>. <b>Prolongation automatique :</b> ce jour-là, un mois de plus s’ajoute, et ainsi de suite jusqu’à ce que vous l’arrêtiez.`
+      : f >= subDay() ? `Gratuit pour tous jusqu’au <b>${esc(dayText(f) + y)}</b>. Ensuite, tous les chauffeurs paient chaque soir, les nouveaux aussi.` : `Terminé le <b>${esc(dayText(f) + y)}</b>. Un nouveau chauffeur s’abonne tout de suite, comme les anciens.`}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" data-a="free-edit" type="button">Changer la date</button><button class="btn" data-a="ask-free-auto" type="button">${D.free_auto ? 'Arrêter la prolongation' : 'Prolonger chaque mois'}</button></div>`}</div>`;
 }
 // Abonnements du soir : paiement par Waafi de 20 h à 22 h, validation de 22 h à 23 h
 function subsBox(s, ds) {
-  if (D.free_end > djToday()) return `<h2>Abonnements du soir (0)</h2><div class="card subs"><p style="margin:0"><b>Rien à valider pendant le mois gratuit.</b> Première validation : ${esc(dayText(D.free_end))}, de 20\u00a0h à 23\u00a0h.</p></div>`;
+  if (D.free_end > djToday()) return `<h2>Abonnements du soir (0)</h2><div class="card subs"><p style="margin:0"><b>Rien à valider pendant le mois gratuit.</b> ${D.free_auto ? 'Les paiements commenceront quand vous arrêterez la prolongation.' : `Première validation : ${esc(dayText(D.free_end))}, de 20\u00a0h à 23\u00a0h.`}</p></div>`;
   const list = ds.filter(d => d.status === 'approved' && d.pay_day > djToday()), wait = djHour() < 20 ? ds.filter(d => d.status === 'approved' && d.covered_until === djToday()).length : 0, out = ds.some(d => d.status === 'removed' && d.covered_until < subDay());
   return `<h2>Abonnements du soir (${list.length})</h2><div class="card subs">
     <p>Les chauffeurs paient par Waafi${D.pay_to ? ' au <b>' + esc(D.pay_to.replace(/(..)(?=.)/g, '$1\u00a0')) + '</b>' : ''} entre 20 h et 22 h. Vérifiez vos paiements reçus, puis validez <b>entre 22 h et 23 h</b>. À 23 h, tout chauffeur non validé est désactivé.</p>
@@ -543,6 +548,8 @@ document.addEventListener('click', e => {
     case 'ask-sub': confirm = { id, kind: 'sub' }; render(); break;
     case 'ask-unsub': confirm = { id, kind: 'unsub' }; render(); break;
     case 'free-edit': confirm = { id: 'free', kind: 'free' }; render(); break;
+    case 'ask-free-auto': confirm = { id: 'free', kind: 'free-auto' }; render(); break;
+    case 'free-auto': run('admin_free_auto', { p_on: !D.free_auto }, D.free_auto ? 'Prolongation arrêtée' : 'Prolongation activée'); break;
     case 'free-save': { const v = $('fend').value; if (!v || v < subDay()) { $('ferr').textContent = ERR.BAD_DATE; break; } run('admin_set_free_end', { p_date: v }, 'Date enregistrée'); break; }
     case 'sub': run('admin_subscription', { p_driver: id, p_day: b.dataset.d, p_paid: true }, 'Abonnement validé'); break;
     case 'unsub': run('admin_subscription', { p_driver: id, p_day: b.dataset.d, p_paid: false }, 'Paiement annulé'); break;
