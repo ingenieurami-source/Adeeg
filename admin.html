@@ -398,7 +398,7 @@ function driverCard(d) {
 }
 function rideRow(r) {
   const active = ['searching', 'offered', 'accepted', 'arrived', 'in_progress'].includes(r.status);
-  const label = RIDE[r.status] + (r.status === 'cancelled' && r.cancelled_by ? ' ' + BY[r.cancelled_by] : '');
+  const label = RIDE[r.status] + (r.status === 'cancelled' && r.cancelled_by ? ' ' + BY[r.cancelled_by] : r.status === 'completed' && r.ended_by === 'passenger' ? ' par le passager' : '');
   const c = confirm && confirm.id === r.id;
   return `<tr><td>${esc(when(r.created_at))}</td><td><span class="badge ${active ? 'active' : r.status}">${esc(label)}</span></td><td>${r.vehicle === 'taxi' ? 'Taxi' : 'Bajaaj'}</td>
     <td>${esc(r.dest || 'Point sur la carte')}</td><td>${esc(r.passenger)}</td><td>${esc(r.driver || '–')}</td>

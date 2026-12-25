@@ -268,7 +268,7 @@ const T = {
     searchingSub: 'Chaque chauffeur a 40 secondes pour accepter.', cancelRide: 'Annuler la course', confirmCancel: 'Oui, annuler', keep: 'Non, garder',
     coming: '{n} arrive', eta: 'Arrive dans ~{m} min', etaNow: 'Tout près', waCall: 'Appeler sur WhatsApp', waHint: 'WhatsApp s’ouvre sur la conversation : touchez l’icône du téléphone en haut.', telCall: 'Appel normal', phoneWa: 'Mettez votre numéro WhatsApp : les appels passent par WhatsApp.',
     arrivedP: 'Votre chauffeur est là !', arrivedSub: 'Repérez la plaque ci-dessous.',
-    inProgress: 'Course en cours', toDest: 'Vers {d}', payReminder: 'À payer en espèces : {p}',
+    inProgress: 'Course en cours', toDest: 'Vers {d}', payReminder: 'À payer en espèces : {p}', endP: 'Course terminée', endPAsk: 'Êtes-vous bien arrivé ?', endPSub: 'Payez {p} en espèces au chauffeur avant de terminer.', endPNo: 'Pas encore', endPYes: 'Oui, terminer', endedByP: 'Le passager a terminé la course.',
     doneP: 'Vous êtes arrivé !', payCash: 'Payez {p} en espèces au chauffeur.', rate: 'Comment s’est passée la course ?', skip: 'Passer',
     thanks: 'Merci pour votre note !',
     noDriver: 'Aucun chauffeur disponible', noDriverSub: 'Personne n’a pu accepter pour l’instant. Réessayez dans un moment.', retry: 'Réessayer', ok: 'OK',
@@ -334,7 +334,7 @@ const T = {
     searchingSub: 'Each driver has 40 seconds to accept.', cancelRide: 'Cancel ride', confirmCancel: 'Yes, cancel', keep: 'No, keep it',
     coming: '{n} is on the way', eta: 'Arriving in ~{m} min', etaNow: 'Very close', waCall: 'Call on WhatsApp', waHint: 'WhatsApp opens the chat: tap the phone icon at the top.', telCall: 'Regular call', phoneWa: 'Use your WhatsApp number: calls go through WhatsApp.',
     arrivedP: 'Your driver is here!', arrivedSub: 'Look for the plate below.',
-    inProgress: 'Ride in progress', toDest: 'To {d}', payReminder: 'Pay in cash: {p}',
+    inProgress: 'Ride in progress', toDest: 'To {d}', payReminder: 'Pay in cash: {p}', endP: 'Ride finished', endPAsk: 'Have you arrived?', endPSub: 'Pay the driver {p} in cash before finishing.', endPNo: 'Not yet', endPYes: 'Yes, finish', endedByP: 'The passenger finished the ride.',
     doneP: 'You have arrived!', payCash: 'Pay the driver {p} in cash.', rate: 'How was your ride?', skip: 'Skip',
     thanks: 'Thanks for rating!',
     noDriver: 'No driver available', noDriverSub: 'Nobody could accept right now. Try again in a moment.', retry: 'Try again', ok: 'OK',
@@ -750,7 +750,14 @@ function viewPassenger() {
       const card = `<div class="drv"><div class="av">${esc((d.name || '?').charAt(0).toUpperCase())}</div><b>${esc(d.name || '')}</b><span class="plate">${esc(d.plate || '')}</span>
         <small class="muted">${esc(t(d.vehicle || r.vehicle))}${d.model ? ' · ' + esc(d.model) : ''}${d.rating ? ' · ★ ' + esc(num1(d.rating)) : ''}</small></div>`;
       const contact = d.phone ? contactBox(d.phone) + '</div>' : '';
-      return { key: k + ':' + (d.name || ''), html: `${head}${card}${contact}<p class="meta" style="margin-top:12px">${esc(t('payReminder', { p: fdj(r.price) }))}</p>${r.status !== 'in_progress' ? cancelBtns : ''}` };
+      const pay = `<p class="meta" style="margin-top:12px">${esc(t('payReminder', { p: fdj(r.price) }))}</p>`;
+      if (r.status === 'in_progress') { // le passager peut terminer lui-même si le chauffeur oublie
+        const ask = S.confirmEnd === r.id;
+        const end = ask ? `<div class="alert"><b>${esc(t('endPAsk'))}</b>${esc(t('endPSub', { p: fdj(r.price) }))}</div><div class="row"><button class="cta grey" data-act="end-no">${esc(t('endPNo'))}</button><button class="cta" data-act="end-yes">${esc(t('endPYes'))}</button></div>`
+          : `${pay}<button class="cta" data-act="end-ask">${esc(t('endP'))}</button>`;
+        return { key: k + ':' + (d.name || '') + ':' + ask, html: `${head}${card}${end}<div style="height:14px"></div>${contact}` };
+      }
+      return { key: k + ':' + (d.name || ''), html: `${head}${card}${contact}${pay}${cancelBtns}` };
     }
     if (r.status === 'completed') {
       return { key: k, html: `<div class="center"><h2>${esc(t('doneP'))}</h2><div class="big">${esc(fdj(r.price))}</div><p>${esc(t('payCash', { p: fdj(r.price) }))}</p>
@@ -822,7 +829,7 @@ function viewDriver() {
   }
   if (S.lastDone) {
     const r = S.lastDone;
-    return { key: 'ddone:' + r.id + ':' + lang, html: `<div class="center"><h2>${esc(t('collect', { p: fdj(r.price) }))}</h2><div class="big">${esc(fdj(r.price))}</div><p class="muted">${esc(t('collectSub'))}</p></div><button class="cta" data-act="done-ok">${esc(t('ok'))}</button>` };
+    return { key: 'ddone:' + r.id + ':' + lang, html: `<div class="center"><h2>${esc(t('collect', { p: fdj(r.price) }))}</h2><div class="big">${esc(fdj(r.price))}</div><p class="muted">${esc((r.byP ? t('endedByP') + ' ' : '') + t('collectSub'))}</p></div><button class="cta" data-act="done-ok">${esc(t('ok'))}</button>` };
   }
   if (d.status === 'pending') {
     return { key: 'dpend:' + lang, html: `<h2>${esc(t('pending'))}</h2><p class="muted">${esc(t('pendingSub'))}</p><div class="big">${esc(me.code || '')}</div>${standalone() || isIos() || store.get(INST) ? '' : `<button class="cta grey" data-act="inst-open">${esc(t('instBtn'))}</button>`}<div class="fee"><b>${esc(t('feeTitle'))}</b><span class="fee-rule">${esc(feeRule())}</span></div>` };
@@ -1198,6 +1205,9 @@ async function act(a, el) {
       }
       case 'ask-cancel': S.confirmCancel = true; render(); break;
       case 'keep': S.confirmCancel = false; render(); break;
+      case 'end-ask': S.confirmEnd = S.ride.id; render(); break;
+      case 'end-no': S.confirmEnd = null; render(); break;
+      case 'end-yes': { const r = await rpc('passenger_finish', { p_ride: S.ride.id }); S.ride = r; S.confirmEnd = null; render(); break; }
       case 'cancel-ride': { const r = await rpc('passenger_cancel', { p_ride: S.ride.id }); S.ride = r; S.confirmCancel = false; render(); break; }
       case 'clear-ride': S.ride = null; S.rideId = null; store.del('adeeg.ride'); fitKey = ''; render(); tick(); break;
       case 'rate': {
@@ -1329,7 +1339,11 @@ async function pollDriver() {
     if (S.wantOnline) { keepAwake(true); liveAudio(true); } else checkAway(true, r.push);
   }
   if (S.wantOnline && r.online) store.set(BEAT, String(Date.now()));
+  const was = S.dride;
   S.me = r.me; S.online = r.online; S.today = r.today; S.dride = r.ride;
+  if (was && !r.ride && r.last && r.last.id === was.id && r.last.status === 'completed') { // terminée par le passager
+    S.lastDone = { ...was, byP: true }; if (S.screen) hideScreen(); buzz([300, 150, 300]);
+  }
   const prev = S.offer;
   S.offer = r.offer;
   if (prev && !S.offer) { clearAlerts(); stopRing(); }

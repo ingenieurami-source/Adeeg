@@ -69,6 +69,7 @@ create table app.rides (
   offer_expires_at timestamptz,
   declined uuid[] not null default '{}',
   cancelled_by text check (cancelled_by in ('passenger','driver','admin','system')),
+  ended_by text,                          -- 'passenger' : course terminée par le passager (sinon, par le chauffeur)
   rating smallint check (rating between 1 and 5),
   rated boolean not null default false,
   created_at timestamptz not null default now(),
@@ -532,6 +533,22 @@ begin
   return app.ride_json(r, a.id);
 end $$;
 
+-- Le passager termine lui-même la course en cours, si le chauffeur a oublié de le faire
+create or replace function public.passenger_finish(p_token text, p_ride uuid)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts; r app.rides;
+begin
+  a := app.auth(p_token);
+  perform pg_advisory_xact_lock(4242);
+  select * into r from app.rides where id = p_ride and passenger_id = a.id for update;
+  if not found then raise exception 'NOT_ALLOWED'; end if;
+  if r.status = 'completed' then return app.ride_json(r, a.id); end if; -- le chauffeur vient de la terminer
+  if r.status <> 'in_progress' then raise exception 'BAD_STATE'; end if;
+  update app.rides set status = 'completed', ended_by = 'passenger', ended_at = now(), updated_at = now()
+  where id = r.id returning * into r;
+  return app.ride_json(r, a.id);
+end $$;
+
 create or replace function public.rate_ride(p_token text, p_ride uuid, p_stars int default null)
 returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare a app.accounts; r app.rides;
@@ -585,6 +602,8 @@ begin
   where driver_id = a.id and status = 'completed' and ended_at >= v_t0;
   return jsonb_build_object('me', app.me_json(a), 'online', d.online, 'offer', v_offer,
     'ride', case when r.id is null then null else app.ride_json(r, a.id) end,
+    'last', (select jsonb_build_object('id', z.id, 'status', z.status) from app.rides z
+      where z.driver_id = a.id and z.ended_at > now() - interval '2 hours' order by z.ended_at desc limit 1),
     'today', v_today, 'push', exists (select 1 from app.push_subs where account_id = a.id and active));
 end $$;
 
@@ -621,6 +640,7 @@ begin
   perform pg_advisory_xact_lock(4242);
   select * into r from app.rides where id = p_ride for update;
   if not found or r.driver_id is distinct from a.id then raise exception 'NOT_ALLOWED'; end if;
+  if p_action = 'complete' and r.status = 'completed' then return app.ride_json(r, a.id); end if; -- déjà terminée par le passager
   if p_action = 'arrived' and r.status = 'accepted' then
     update app.rides set status = 'arrived', arrived_at = now(), updated_at = now() where id = r.id;
   elsif p_action = 'start' and r.status in ('accepted','arrived') then
@@ -783,7 +803,7 @@ begin
     'rides', coalesce((select jsonb_agg(x order by x->>'created_at' desc) from (
         select jsonb_build_object('id', r.id, 'created_at', r.created_at, 'status', r.status, 'vehicle', r.vehicle,
           'km', r.distance_km, 'price', r.price, 'dest', r.dest_label,
-          'passenger', p.name, 'driver', dr.name, 'cancelled_by', r.cancelled_by, 'rating', r.rating) as x
+          'passenger', p.name, 'driver', dr.name, 'cancelled_by', r.cancelled_by, 'ended_by', r.ended_by, 'rating', r.rating) as x
         from app.rides r
         join app.accounts p on p.id = r.passenger_id
         left join app.accounts dr on dr.id = r.driver_id
@@ -1047,6 +1067,7 @@ revoke all on function public.register(text, text, text, text, text, text, text,
 revoke all on function public.passenger_state(text, uuid, float8, float8) from public;
 revoke all on function public.request_ride(text, text, float8, float8, text, float8, float8, text) from public;
 revoke all on function public.passenger_cancel(text, uuid) from public;
+revoke all on function public.passenger_finish(text, uuid) from public;
 revoke all on function public.rate_ride(text, uuid, int) from public;
 revoke all on function public.driver_poll(text, float8, float8, boolean) from public;
 revoke all on function public.respond_offer(text, uuid, boolean) from public;
@@ -1061,6 +1082,7 @@ grant execute on function public.register(text, text, text, text, text, text, te
 grant execute on function public.passenger_state(text, uuid, float8, float8) to anon, authenticated;
 grant execute on function public.request_ride(text, text, float8, float8, text, float8, float8, text) to anon, authenticated;
 grant execute on function public.passenger_cancel(text, uuid) to anon, authenticated;
+grant execute on function public.passenger_finish(text, uuid) to anon, authenticated;
 grant execute on function public.rate_ride(text, uuid, int) to anon, authenticated;
 grant execute on function public.driver_poll(text, float8, float8, boolean) to anon, authenticated;
 grant execute on function public.respond_offer(text, uuid, boolean) to anon, authenticated;
