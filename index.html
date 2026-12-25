@@ -427,9 +427,10 @@ function km(a, b) {
 }
 // Même calcul que le serveur : distance depuis la position du passager × 1,35
 const tripKm = (a, b) => Math.round(km(a, b) * 1.35 * 100) / 100;
-// Calé sur les prix réels : Héron-centre 500 FDJ, centre-PK12 1 500 FDJ ; le bajaaj est à la moitié du taxi
+// Même tarif que app.price sur le serveur, calé sur les prix réels : Héron-centre 500, Hodan-Peltier 1 800, PK12-Peltier 2 000
 const round50 = x => Math.round(x / 50) * 50;
-const price = (v, k) => v === 'taxi' ? Math.max(500, round50(100 + 110 * k)) : Math.max(200, round50(50 + 55 * k));
+const taxiFare = k => k <= 3.8 ? 500 : k <= 11.9 ? 500 + 160 * (k - 3.8) : k <= 14.8 ? 1800 + 70 * (k - 11.9) : 2000 + 110 * (k - 14.8);
+const price = (v, k) => v === 'taxi' ? round50(Math.round(taxiFare(k) * 100) / 100) : Math.max(200, round50(50 + 55 * k));
 const etaMin = k => Math.max(1, Math.round(k / 18 * 60) + 1);
 const telHref = p => 'tel:' + String(p || '').replace(/[^+\d]/g, '');
 // Le lien officiel qui lance l'appel tout seul (wa.me/call/…) n'est prévu que pour les numéros WhatsApp Business équipés.
