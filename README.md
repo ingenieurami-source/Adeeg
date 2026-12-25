@@ -4,25 +4,31 @@ Application web de réservation de taxis à Djibouti, pour un essai avec une diz
 Les bajaaj sont prévus dans une deuxième étape : tout est prêt, mais désactivé (voir « Remettre les bajaaj »).
 Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 
-- `index.html` : l'application passager et chauffeur (français et anglais)
-- `manifest.webmanifest`, `manifest-chauffeur.webmanifest`, `ecran-*.jpg` : installation sur le téléphone (icône, images de présentation). Le code QR de la fiche (`?chauffeur`) ouvre l'écran « Télécharger l'application », puis l'inscription
+- `index.html` : la page d'accueil, avec les deux applications
+- `passager/` : l'application **Adeeg** (page et manifeste), pour commander un taxi
+- `chauffeur/` : l'application **Adeeg Chauffeur** (page et manifeste), pour recevoir des courses
+- `appli.js`, `appli.css` : le code commun aux deux applications (français et anglais). Chaque page dit laquelle elle est avec `window.ADEEG_ROLE`.
+  **Après chaque modification, augmenter le numéro `?v=…` dans `passager/index.html` et `chauffeur/index.html`**, sinon les téléphones gardent l'ancienne version
+- `icone-chauffeur-*.png`, `icon-*.png`, `ecran-*.jpg` : icônes et images montrées à l'installation
+- `sw.js` : sonnerie du chauffeur hors de l'écran, installée seulement par l'application chauffeur (portée `chauffeur/`)
 - `admin.html` : l'espace d'administration (chauffeurs, abonnements, courses, quartiers)
 - `supabase/schema.sql` : la base de données et toute la logique des courses
 - `vendor/` : Leaflet 1.9.4 (carte), servi depuis le site lui-même
-- `lieux.js` : quartiers et lieux de la recherche (nom, position, autres orthographes dans `alt`, `top: 1` pour ceux affichés d'office). Après une modification, augmenter le numéro `lieux.js?v=…` dans `index.html` et `admin.html`
-- Le passager choisit son départ et son arrivée de trois façons : recherche, point bleu d'un quartier sur la carte, ou endroit exact touché (`S.edit` et `S.tapMode` dans `index.html`)
+- `lieux.js` : quartiers et lieux de la recherche (nom, position, autres orthographes dans `alt`, `top: 1` pour ceux affichés d'office). Après une modification, augmenter le numéro `lieux.js?v=…` dans `passager/index.html`, `chauffeur/index.html` et `admin.html`
+- Le passager choisit son départ et son arrivée de trois façons : recherche, point bleu d'un quartier sur la carte, ou endroit exact touché (`S.edit` et `S.tapMode` dans `appli.js`)
 - Tout se change aussi sans toucher au code : espace administrateur, section « Quartiers et lieux » (ajouter, renommer, déplacer, supprimer). Les changements vont dans `app.places` et passent par-dessus `lieux.js` (`fusionLieux`). Rien n'est effacé : `removed_at` et `hidden` retirent un lieu de la recherche
 
 ## Fonctionnement
 
 1. Le passager choisit sa destination. Le prix s'affiche avant la commande ; il se calcule depuis la position du passager :
-   distance à vol d'oiseau × 1,35, puis taxi = max(500 ; 100 + 110 × km) et bajaaj = max(200 ; 50 + 55 × km), arrondis aux 50 FDJ les plus proches.
-   Calé sur des prix relevés à Djibouti en décembre 2026 : Héron-centre 500 FDJ, centre-PK12 1 500 FDJ (taxi).
+   distance à vol d'oiseau × 1,35, puis un prix par paliers pour le taxi (`app.price`, même calcul `taxiFare` dans `appli.js`) et bajaaj = max(200 ; 50 + 55 × km), arrondis aux 50 FDJ les plus proches.
+   Taxi : 500 FDJ jusqu'à 3,8 km, puis 160 FDJ/km jusqu'à 11,9 km, 1 800 FDJ + 70 FDJ/km jusqu'à 14,8 km, et 2 000 FDJ + 110 FDJ/km au-delà.
+   Calé sur des prix relevés à Djibouti en décembre 2026 : Héron-centre 500 FDJ, Hodan-Hôpital Peltier 1 800 FDJ, PK12-Hôpital Peltier 2 000 FDJ, centre-PK12 1 500 FDJ au minimum (taxi).
    Les bajaaj n'ont le droit de circuler qu'à Balbala : une course en bajaaj n'est possible que si le départ et l'arrivée sont dans la zone
-   (fonction `app.in_balbala`, même contour `BALBALA` dans `index.html` ; limites à confirmer avec le ministère).
+   (fonction `app.in_balbala`, même contour `BALBALA` dans `appli.js` ; limites à confirmer avec le ministère).
 2. La course est proposée au chauffeur libre le plus proche (véhicule du bon type, validé, en ligne, à moins de 15 km).
    Il a 40 secondes pour accepter, sinon elle passe au suivant. Sans réponse au bout de 3 minutes, la recherche s'arrête.
-3. Le chauffeur va chercher le passager, démarre puis termine la course. Le passager paie en espèces et note le chauffeur.
+3. Le chauffeur va chercher le passager, démarre puis termine la course. S'il oublie, le passager peut la terminer (`passenger_finish`). Le passager paie en espèces et note le chauffeur.
 4. Aucune commission sur les courses. Le chauffeur paie un abonnement : 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj,
    après un mois gratuit qui finit le même jour pour tous (`meta.free_end`, réglé dans la page « Chauffeurs à valider »). Un chauffeur validé après cette date s'abonne tout de suite. Il paie par Waafi entre 20 h et 22 h ; l'administrateur vérifie et valide entre 22 h et 23 h (la validation ouvre à 20 h)
    (`admin_subscription`, bouton « Chauffeurs à valider », qui ouvre une page à part : inscriptions et abonnements du soir). Une journée d'abonnement va de 23 h à 23 h (`app.sub_day`) : à 23 h, tout chauffeur
@@ -36,7 +42,7 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 - Base Supabase (PostgreSQL), projet `adeeg-pilote`, région Paris (eu-west-3).
 - Les tables vivent dans le schéma privé `app`, inaccessible depuis Internet.
   L'application n'appelle que des fonctions `public.*` (RPC PostgREST) qui vérifient chaque action.
-- Chaque téléphone crée un jeton secret aléatoire (32 octets) gardé dans son navigateur ;
+- Chaque application crée sur le téléphone un jeton secret aléatoire (32 octets), `adeeg.token.passager` ou `adeeg.token.chauffeur` : les deux applications peuvent être sur le même téléphone, avec deux comptes. L'ancien jeton unique (`adeeg.token`) est repris par l'application du bon type ;
   la base n'en garde que l'empreinte SHA-256. Pas de mot de passe ni de code SMS dans ce pilote.
 - Les téléphones interrogent le serveur toutes les 3 à 4 secondes pendant une course, et toutes les 15 à 20 secondes sinon.
   Le ménage (offres expirées, chauffeurs disparus) se fait à chaque interrogation.
@@ -50,13 +56,15 @@ Le son d'une notification est court. En ligne, la page joue donc en continu un s
 
 ## Appels par WhatsApp
 
-Le bouton principal ouvre la conversation WhatsApp de l'autre personne (`wa.me/<numéro>`), l'appel normal reste en secours. Meta ne documente l'appel direct (`wa.me/call/<numéro>`) que pour les numéros professionnels équipés de l'API d'appel. `essai-appel.html` permet de l'essayer sur un numéro ordinaire ; si cela marche, passer `WA_DIRECT` à `true` dans `index.html`.
+Le bouton principal ouvre la conversation WhatsApp de l'autre personne (`wa.me/<numéro>`), l'appel normal reste en secours. Meta ne documente l'appel direct (`wa.me/call/<numéro>`) que pour les numéros professionnels équipés de l'API d'appel. `essai-appel.html` permet de l'essayer sur un numéro ordinaire ; si cela marche, passer `WA_DIRECT` à `true` dans `appli.js`.
 
 ## Liens des codes QR imprimés
 
-- Passagers (affichette dans les taxis) : `https://ingenieurami-source.github.io/Adeeg/`
+- Passagers (affichette dans les taxis) : `https://ingenieurami-source.github.io/Adeeg/?passager`
 - Chauffeurs (fiche d'inscription) : `https://ingenieurami-source.github.io/Adeeg/?chauffeur`
+- Anciennes affichettes : `https://ingenieurami-source.github.io/Adeeg/` (page d'accueil, choix entre les deux)
 
+`index.html` renvoie ces adresses vers `passager/?installer` ou `chauffeur/?installer`, qui affichent toujours l'écran de téléchargement.
 Ces adresses doivent continuer de marcher tant que des fiches imprimées circulent.
 
 ## Accès administrateur
@@ -73,7 +81,7 @@ update app.admin_logins set hash = null, fails = 0, locked_until = null where ph
 
 ## Remettre les bajaaj
 
-1. Dans `index.html`, passer `BAJAAJ_ON` à `true`. Remettre « taxis et bajaaj » dans le titre de la page et dans `manifest.webmanifest`.
+1. Dans `appli.js`, passer `BAJAAJ_ON` à `true`. Remettre « taxis et bajaaj » dans `index.html`, `passager/` et `chauffeur/` (pages et manifestes).
 2. Dans Supabase, faire renvoyer `true` à la fonction `app.bajaaj_on()` (`supabase/schema.sql`).
 
 Avant cela : limites de la zone de Balbala confirmées par le ministère et prix vérifiés avec les chauffeurs.

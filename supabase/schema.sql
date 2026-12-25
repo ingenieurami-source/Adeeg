@@ -156,7 +156,7 @@ $$;
 
 -- Tarifs des courses (FDJ, arrondis aux 50 les plus proches), calés sur les prix réels du taxi :
 -- Héron-centre 500 (3,8 km), Hodan-Peltier 1 800 (11,9 km), PK12-Peltier 2 000 (14,8 km), centre-PK12 1 500 au minimum.
--- Même calcul dans index.html (price)
+-- Même calcul dans appli.js (price)
 create or replace function app.price(v text, km numeric)
 returns int language sql immutable set search_path = pg_catalog as $$
   select case when v = 'taxi' then (round((case
@@ -188,12 +188,12 @@ returns boolean language sql immutable set search_path = pg_catalog as $$
 $$;
 
 -- Bajaaj en attente : le pilote commence avec les taxis. Pour les remettre, renvoyer true ici
--- ET passer BAJAAJ_ON à true dans index.html.
+-- ET passer BAJAAJ_ON à true dans appli.js.
 create or replace function app.bajaaj_on()
 returns boolean language sql immutable set search_path = pg_catalog as $$ select false $$;
 
 -- Les bajaaj n'ont le droit de circuler qu'à Balbala (à l'ouest de l'oued d'Ambouli).
--- Contour relevé sur OpenStreetMap, à confirmer avec le ministère ; même tracé dans index.html.
+-- Contour relevé sur OpenStreetMap, à confirmer avec le ministère ; même tracé dans appli.js.
 create or replace function app.in_balbala(lat float8, lng float8)
 returns boolean language sql immutable set search_path = pg_catalog as $$
   select coalesce(point(lng, lat) <@ polygon '((43.0600,11.5800),(43.0920,11.5800),(43.1025,11.5775),(43.1145,11.5757),(43.1222,11.5698),(43.1270,11.5686),(43.1291,11.5665),(43.1338,11.5610),(43.1402,11.5543),(43.1411,11.5488),(43.1389,11.5442),(43.1326,11.5398),(43.1250,11.5345),(43.1200,11.5220),(43.0600,11.5220))', false)

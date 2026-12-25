@@ -1,6 +1,8 @@
-// Adeeg : sonnerie des courses quand l'application n'est pas à l'écran.
+// Adeeg Chauffeur : sonnerie des courses quand l'application n'est pas à l'écran.
+// Installé par appli.js avec la portée chauffeur/ : l'application passager ne l'utilise pas.
 // L'envoi reçu est vide ; ce fichier demande à la base ce qu'il faut annoncer au chauffeur.
 const TAG = 'adeeg-course';
+const HOME = new URL('chauffeur/', self.location.href).href; // l'adresse de l'application chauffeur
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
@@ -24,12 +26,12 @@ function near(c, p) {
   (c.places || []).forEach(q => { const x = (q.lng - p.lng) * 109, y = (q.lat - p.lat) * 111, d = Math.hypot(x, y); if (d < bd) { bd = d; best = q; } });
   return best ? best.name : null;
 }
-const show = (title, body, more) => self.registration.showNotification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: TAG, renotify: true, ...more });
+const show = (title, body, more) => self.registration.showNotification(title, { body, icon: 'icone-chauffeur-192.png', badge: 'icon-192.png', tag: TAG, renotify: true, ...more });
 async function clear() { (await self.registration.getNotifications({ tag: TAG })).forEach(n => n.close()); }
 
 // Le son d'une notification est court. Si la page d'Adeeg est encore active (même écran éteint), c'est elle qui joue
 // la vraie sonnerie, en boucle. Elle répond « ring » si elle a pu ; sinon la notification sonne et se répète.
-const isApp = w => /^(index\.html)?([?#]|$)/.test(w.url.replace(self.registration.scope, '')); // la page principale, pas l'espace administrateur
+const isApp = w => /^(index\.html)?([?#]|$)/.test(w.url.replace(HOME, '')); // l'application chauffeur, pas l'application passager ni l'espace administrateur
 async function tellPage(msg) {
   const list = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(isApp);
   if (!list.length) return false;
@@ -90,7 +92,7 @@ async function openApp(wake) {
   const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   const w = list.find(isApp);
   if (w) { if (wake) w.postMessage('wake'); return w.focus(); }
-  return self.clients.openWindow(self.registration.scope + (wake ? '?enligne' : ''));
+  return self.clients.openWindow(HOME + (wake ? '?enligne' : ''));
 }
 self.addEventListener('notificationclick', e => {
   const d = e.notification.data || {};

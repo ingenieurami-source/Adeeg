@@ -1,0 +1,56 @@
+{
+  "id": "/Adeeg/passager/",
+  "name": "Adeeg · votre taxi à Djibouti",
+  "short_name": "Adeeg",
+  "description": "Commandez un taxi à Djibouti et voyez le prix avant la course. Version pilote.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f6fb2",
+  "categories": [
+    "travel"
+  ],
+  "icons": [
+    {
+      "src": "../icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "../icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "../ecran-passager-1.jpg",
+      "sizes": "540x1169",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Choisir sa destination"
+    },
+    {
+      "src": "../ecran-passager-2.jpg",
+      "sizes": "540x1169",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Voir le prix avant la course"
+    },
+    {
+      "src": "../ecran-passager-3.jpg",
+      "sizes": "540x1169",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Suivre son chauffeur"
+    }
+  ]
+}

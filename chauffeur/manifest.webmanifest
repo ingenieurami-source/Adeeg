@@ -1,42 +1,38 @@
 {
-  "name": "Adeeg · taxis à Djibouti",
-  "short_name": "Adeeg",
-  "description": "Commandez un taxi à Djibouti, au prix affiché avant la course. Version pilote.",
+  "id": "/Adeeg/chauffeur/",
+  "name": "Adeeg Chauffeur",
+  "short_name": "Adeeg Chauffeur",
+  "description": "Recevez des courses de taxi à Djibouti sur votre téléphone, sans commission. Version pilote.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#1f6fb2",
+  "theme_color": "#14212b",
+  "categories": [
+    "travel"
+  ],
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "../icone-chauffeur-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "icon-512.png",
+      "src": "../icone-chauffeur-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "icon-maskable.png",
+      "src": "../icone-chauffeur-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
   ],
-  "id": "/Adeeg/",
   "screenshots": [
     {
-      "src": "ecran-home.jpg",
-      "sizes": "540x1169",
-      "type": "image/jpeg",
-      "form_factor": "narrow",
-      "label": "Choisir sa destination"
-    },
-    {
-      "src": "ecran-offer.jpg",
+      "src": "../ecran-chauffeur-1.jpg",
       "sizes": "540x1169",
       "type": "image/jpeg",
       "form_factor": "narrow",
