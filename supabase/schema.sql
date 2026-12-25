@@ -38,7 +38,7 @@ create table app.drivers (
   free_until date,                        -- dernier jour gratuit (fixé à la première validation)
   fees_paid int not null default 0,       -- ancien compteur, plus utilisé (voir daily_fees)
   removed_at timestamptz,                 -- chauffeur retiré par l'administrateur (son statut est alors « suspended »)
-  off_day date                            -- journée d'abonnement dont l'administrateur l'a retiré (« Abonnés du jour »)
+  off_day date                            -- ancien retrait jusqu'à 23 h, plus utilisé (voir removed_at)
 );
 
 -- Abonnement : une ligne par chauffeur et par jour payé
@@ -221,8 +221,7 @@ returns date language sql stable security definer set search_path = app, pg_temp
 $$;
 create or replace function app.covered(p_account uuid)
 returns boolean language sql stable security definer set search_path = app, pg_temp as $$
-  select coalesce(app.covered_until(p_account) >= app.sub_day()
-    and (select d.off_day is distinct from app.sub_day() from app.drivers d where d.account_id = p_account), false)
+  select coalesce(app.covered_until(p_account) >= app.sub_day(), false)
 $$;
 -- Jour que couvrirait un paiement reçu maintenant (vide : rien à payer, demain est déjà couvert)
 create or replace function app.pay_day(p_account uuid)
@@ -239,7 +238,7 @@ returns jsonb language sql stable security definer set search_path = app, pg_tem
     'driver', (select jsonb_build_object('vehicle', d.vehicle, 'plate', d.plate, 'model', d.model,
         'status', case when d.removed_at is null then d.status else 'removed' end, 'online', d.online,
         'fee', app.fee(d.vehicle), 'free_until', d.free_until, 'covered_until', app.covered_until(d.account_id),
-        'off', d.off_day is not distinct from app.sub_day(), 'pay_to', (select pay_phone from app.meta where id = 1),
+        'pay_to', (select pay_phone from app.meta where id = 1),
         'rating', case when d.rating_count > 0 then round(d.rating_sum::numeric / d.rating_count, 1) end,
         'rating_count', d.rating_count)
       from app.drivers d where d.account_id = a.id))
@@ -765,7 +764,7 @@ begin
           'rating', case when d.rating_count > 0 then round(d.rating_sum::numeric / d.rating_count, 1) end,
           'rides', (select count(*) from app.rides z where z.driver_id = d.account_id and z.status = 'completed'),
           'fee', app.fee(d.vehicle), 'free_until', d.free_until,
-          'covered_until', app.covered_until(d.account_id), 'off', d.off_day is not distinct from app.sub_day(), 'pay_day', app.pay_day(d.account_id),
+          'covered_until', app.covered_until(d.account_id), 'pay_day', app.pay_day(d.account_id),
           'paid_day', (select max(f.day) from app.daily_fees f where f.driver_id = d.account_id and f.amount > 0 and f.day >= app.today()),
           'created_at', ac.created_at) as x
         from app.drivers d join app.accounts ac on ac.id = d.account_id) s), '[]'::jsonb),
@@ -799,21 +798,6 @@ begin
   return public.admin_state(p_token);
 end $$;
 
--- Retire un chauffeur de la liste des abonnés du jour (jusqu'à 23 h), ou l'y remet. Le paiement enregistré ne change pas.
-create or replace function public.admin_day_access(p_token text, p_driver uuid, p_allowed boolean)
-returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
-declare a app.accounts;
-begin
-  a := app.auth(p_token);
-  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
-  update app.drivers set off_day = case when p_allowed then null else app.sub_day() end where account_id = p_driver;
-  if not found then raise exception 'NOT_FOUND'; end if;
-  if not p_allowed then
-    update app.rides set offer_expires_at = now() - interval '3 seconds' where offered_to = p_driver and status = 'offered';
-  end if;
-  return public.admin_state(p_token);
-end $$;
-
 -- Abonnement reçu (p_paid) ou paiement annulé. p_day : jour affiché à l'administrateur, pour qu'un double appui ne compte qu'une fois
 create or replace function public.admin_subscription(p_token text, p_driver uuid, p_day date, p_paid boolean default true)
 returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
@@ -827,6 +811,8 @@ begin
     if p_day is null or p_day is distinct from app.pay_day(p_driver) then raise exception 'SUB_CHANGED'; end if;
     insert into app.daily_fees(driver_id, day, amount) values (p_driver, p_day, app.fee(d.vehicle))
     on conflict (driver_id, day) do update set amount = excluded.amount, paid_at = now();
+    -- Valider l'abonnement d'un chauffeur retiré le réintègre ; rien d'autre ne le fait revenir tout seul
+    update app.drivers set status = 'approved', removed_at = null where account_id = p_driver and removed_at is not null;
   else
     update app.daily_fees set amount = 0 where driver_id = p_driver and day = p_day and day >= app.today();
     if not found then raise exception 'SUB_CHANGED'; end if;
@@ -1041,7 +1027,6 @@ revoke all on function public.driver_action(text, uuid, text) from public;
 revoke all on function public.my_rides(text) from public;
 revoke all on function public.admin_state(text) from public;
 revoke all on function public.admin_set_driver(text, uuid, text) from public;
-revoke all on function public.admin_day_access(text, uuid, boolean) from public;
 revoke all on function public.admin_subscription(text, uuid, date, boolean) from public;
 revoke all on function public.admin_cancel_ride(text, uuid) from public;
 grant execute on function public.whoami(text) to anon, authenticated;
@@ -1056,6 +1041,5 @@ grant execute on function public.driver_action(text, uuid, text) to anon, authen
 grant execute on function public.my_rides(text) to anon, authenticated;
 grant execute on function public.admin_state(text) to anon, authenticated;
 grant execute on function public.admin_set_driver(text, uuid, text) to anon, authenticated;
-grant execute on function public.admin_day_access(text, uuid, boolean) to anon, authenticated;
 grant execute on function public.admin_subscription(text, uuid, date, boolean) to anon, authenticated;
 grant execute on function public.admin_cancel_ride(text, uuid) to anon, authenticated;

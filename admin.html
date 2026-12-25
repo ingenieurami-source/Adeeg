@@ -337,24 +337,24 @@ function todoPage(s, ds) {
 }
 // Abonnements du soir : paiement par Waafi de 20 h à 22 h, validation de 22 h à 23 h
 function subsBox(s, ds) {
-  const list = ds.filter(d => d.status === 'approved' && d.pay_day), first = s.first_pay;
+  const list = ds.filter(d => d.status === 'approved' && d.pay_day), first = s.first_pay, out = ds.some(d => d.status === 'removed' && d.free_until && d.pay_day);
   return `<h2>Abonnements du soir (${list.length})</h2><div class="card subs">
     <p>Les chauffeurs paient par Waafi${D.pay_to ? ' au <b>' + esc(D.pay_to.replace(/(..)(?=.)/g, '$1\u00a0')) + '</b>' : ''} entre 20 h et 22 h. Vérifiez vos paiements reçus, puis validez <b>entre 22 h et 23 h</b> : à 23 h, un chauffeur non validé ne reçoit plus de courses.</p>
     ${list.length ? list.map(d => { const c = confirm && confirm.kind === 'sub' && confirm.id === d.id, late = d.covered_until < subDay();
       return `<div class="sub"><span><b>${esc(d.name)}</b> · ${esc(d.plate)}<small>${esc(d.phone.replace('+253', '').replace(/(..)(?=.)/g, '$1 '))} · ${late ? 'bloqué · ' : ''}pour ${esc(dayText(d.pay_day))}</small></span><span class="acts">${c
         ? `<span>${esc(fdj(d.fee))} reçus ?</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="sub" data-id="${d.id}" data-d="${d.pay_day}">Oui, valider</button>`
         : `<button class="btn ok" data-a="ask-sub" data-id="${d.id}">${esc(fdj(d.fee))} reçus</button>`}</span></div>`; }).join('')
-      : `<p><b>Rien à valider pour l’instant.</b>${first ? ` Premier paiement : ${esc(dayText(first))} au soir.` : ''}</p>`}</div>`;
+      : `<p><b>Rien à valider pour l’instant.</b>${first ? ` Premier paiement : ${esc(dayText(first))} au soir.` : ''}</p>`}${out ? '<p style="margin-top:10px">Un chauffeur retiré a payé ? Il est dans la partie Chauffeurs, liste « Retirés ».</p>' : ''}</div>`;
 }
 // Tous ceux qui ont accès à l'application pour la journée en cours (de 23 h à 23 h), gratuits ou payés
 function dayBox(ds) {
   const list = ds.filter(d => d.status === 'approved' && d.covered_until >= subDay());
-  return `<h2>Abonnés du jour (${list.filter(d => !d.off).length})</h2><div class="card subs">
-    <p>Accès ouvert jusqu’au ${esc(dayText(subDay()))} à 23 h.</p>
+  return `<h2>Abonnés du jour (${list.length})</h2><div class="card subs">
+    <p>Accès ouvert jusqu’au ${esc(dayText(subDay()))} à 23 h.</p>
     ${list.length ? list.map(d => { const c = confirm && confirm.kind === 'off' && confirm.id === d.id;
-      return `<div class="sub"><span><b>${esc(d.name)}</b> · ${esc(d.plate)}<small>${esc(d.off ? 'Retiré pour aujourd’hui' : subText(d))}</small></span><span class="acts">${c
-        ? `<span>Couper son accès jusqu’à 23 h ?</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="day-off" data-id="${d.id}">Oui, retirer</button>`
-        : d.off ? `<button class="btn ok" data-a="day-on" data-id="${d.id}">Remettre</button>` : `<button class="btn" data-a="ask-off" data-id="${d.id}">Retirer</button>`}</span></div>`; }).join('')
+      return `<div class="sub"><span><b>${esc(d.name)}</b> · ${esc(d.plate)}<small>${esc(subText(d))}</small></span><span class="acts">${c
+        ? `<span>Le retirer jusqu’à sa réintégration ?</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="status" data-id="${d.id}" data-s="removed">Oui, retirer</button>`
+        : `<button class="btn" data-a="ask-off" data-id="${d.id}">Retirer</button>`}</span></div>`; }).join('')
       : '<p><b>Aucun abonné pour cette journée.</b></p>'}</div>`;
 }
 function driverCard(d) {
@@ -362,12 +362,15 @@ function driverCard(d) {
   const remove = `<button class="btn" data-a="ask-remove" data-id="${d.id}">Retirer</button>`;
   let acts = '';
   if (c && c.kind === 'suspend') acts = `<span>Suspendre ${esc(d.name)} ?</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="status" data-id="${d.id}" data-s="suspended">Oui, suspendre</button>`;
-  else if (c && c.kind === 'remove') acts = `<span>Retirer définitivement ${esc(d.name)} ? Il ne recevra plus de courses.</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="status" data-id="${d.id}" data-s="removed">Oui, retirer</button>`;
+  else if (c && c.kind === 'remove') acts = `<span>Retirer ${esc(d.name)} ? Il ne recevra plus de courses tant que vous ne le réintégrez pas.</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="status" data-id="${d.id}" data-s="removed">Oui, retirer</button>`;
   else if (c && c.kind === 'unsub') acts = `<span>Annuler le paiement de ${esc(d.name)} ?</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="unsub" data-id="${d.id}" data-d="${d.paid_day}">Oui, annuler</button>`;
   else if (d.status === 'pending') acts = `<button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Valider ce chauffeur</button>${remove}`;
   else if (d.status === 'approved') acts = `<button class="btn" data-a="ask-suspend" data-id="${d.id}">Suspendre</button>${remove}${d.paid_day ? `<button class="btn" data-a="ask-unsub" data-id="${d.id}">Annuler le paiement</button>` : ''}`;
   else if (d.status === 'suspended') acts = `<button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Réactiver</button>${remove}`;
-  else acts = `<button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Remettre ce chauffeur</button>`;
+  else if (c && c.kind === 'back') acts = `<span>Réintégrer ${esc(d.name)} ?</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Oui, réintégrer</button>`;
+  else if (c && c.kind === 'sub') acts = `<span>${esc(fdj(d.fee))} reçus ? ${esc(d.name)} sera réintégré.</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="sub" data-id="${d.id}" data-d="${d.pay_day}">Oui, valider</button>`;
+  // Retiré : il revient seulement si on le réintègre ou si on valide son abonnement (quand sa période est finie)
+  else acts = `<button class="btn ok" data-a="ask-back" data-id="${d.id}">Réintégrer</button>${d.pay_day && d.free_until && d.covered_until < subDay() ? `<button class="btn ok" data-a="ask-sub" data-id="${d.id}">${esc(fdj(d.fee))} reçus</button>` : ''}`;
   return `<div class="card d"><h3><span class="led${d.online ? ' on' : ''}" title="${d.online ? 'En ligne' : 'Hors ligne'}"></span>${esc(d.name)} <span class="badge ${d.status}">${STATUS[d.status] || ''}</span></h3>
     <dl><dt>Téléphone</dt><dd><a href="tel:${esc(d.phone)}">${esc(d.phone)}</a></dd>
     <dt>Véhicule</dt><dd>${d.vehicle === 'taxi' ? 'Taxi' : 'Bajaaj'} · <b>${esc(d.plate)}</b>${d.model ? ' · ' + esc(d.model) : ''}</dd>
@@ -516,14 +519,13 @@ document.addEventListener('click', e => {
   if (b.dataset.a.startsWith('place-')) { placeAction(b.dataset.a, id); return; }
   switch (b.dataset.a) {
     case 'no': confirm = null; render(); break;
-    case 'status': run('admin_set_driver', { p_driver: id, p_status: b.dataset.s }, { approved: 'Chauffeur validé', suspended: 'Chauffeur suspendu', removed: 'Chauffeur retiré' }[b.dataset.s]); break;
+    case 'status': run('admin_set_driver', { p_driver: id, p_status: b.dataset.s }, { approved: b.textContent.includes('réintégrer') ? 'Chauffeur réintégré' : 'Chauffeur validé', suspended: 'Chauffeur suspendu', removed: 'Chauffeur retiré' }[b.dataset.s]); break;
     case 'ask-suspend': confirm = { id, kind: 'suspend' }; render(); break;
     case 'ask-remove': confirm = { id, kind: 'remove' }; render(); break;
     case 'open-todo': openTodo(); break;
     case 'close-todo': closeTodo(); break;
     case 'ask-off': confirm = { id, kind: 'off' }; render(); break;
-    case 'day-off': run('admin_day_access', { p_driver: id, p_allowed: false }, 'Retiré des abonnés du jour'); break;
-    case 'day-on': run('admin_day_access', { p_driver: id, p_allowed: true }, 'Remis dans les abonnés du jour'); break;
+    case 'ask-back': confirm = { id, kind: 'back' }; render(); break;
     case 'ask-sub': confirm = { id, kind: 'sub' }; render(); break;
     case 'ask-unsub': confirm = { id, kind: 'unsub' }; render(); break;
     case 'sub': run('admin_subscription', { p_driver: id, p_day: b.dataset.d, p_paid: true }, 'Abonnement validé'); break;

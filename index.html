@@ -280,7 +280,7 @@ const T = {
     awayTitle: 'Vous étiez hors ligne pendant {n} min', awayBack: 'Adeeg n’était plus à l’écran. Vous êtes de nouveau en ligne.',
     closedTitle: 'Vous êtes hors ligne', closed: 'Adeeg a été fermé il y a {n} min. Appuyez sur « Passer en ligne » pour recevoir des courses.', needPos: 'Votre position est nécessaire pour recevoir des courses.',
     today: 'Aujourd’hui', rides: 'courses', earned: 'encaissé', sub: 'abonnement', free: 'Gratuit', paid: 'Payé', unpaid: 'Non payé', freeUntil: 'Gratuit jusqu’au {d}. Ensuite : {p} par jour, à payer par Waafi chaque jour entre 20 h et 22 h.', paidUntil: 'Abonnement payé jusqu’au {d}.',
-    payTitle: 'À payer ce soir : {p}', payTo: ' au {n}', paySub: 'Payez par Waafi{n}, entre 20 h et 22 h. Validation entre 22 h et 23 h. Sans paiement, vous ne recevez plus de courses à partir de 23 h et toute la journée de demain.', offShort: 'Retiré', offTitle: 'Accès retiré pour aujourd’hui', offSub: 'L’équipe Adeeg vous a retiré de la liste des abonnés du jour. Vous ne recevez pas de courses jusqu’à 23 h. Pour toute question, contactez l’équipe Adeeg.', unpaidTitle: 'Abonnement non validé', unpaidSub: 'Vous ne recevez pas de courses. Payez {p} par Waafi{n}, entre 20 h et 22 h. Validation entre 22 h et 23 h, pour la journée suivante. Vous avez déjà payé ? Contactez l’équipe Adeeg.', waitTitle: 'Validation en cours', waitSub: 'Adeeg valide les paiements entre 22 h et 23 h. Si vous avez payé, vous n’avez rien à faire. Sans paiement, vous ne recevez plus de courses à partir de 23 h et toute la journée de demain.',
+    payTitle: 'À payer ce soir : {p}', payTo: ' au {n}', paySub: 'Payez par Waafi{n}, entre 20 h et 22 h. Validation entre 22 h et 23 h. Sans paiement, vous ne recevez plus de courses à partir de 23 h et toute la journée de demain.', unpaidTitle: 'Abonnement non validé', unpaidSub: 'Vous ne recevez pas de courses. Payez {p} par Waafi{n}, entre 20 h et 22 h. Validation entre 22 h et 23 h, pour la journée suivante. Vous avez déjà payé ? Contactez l’équipe Adeeg.', waitTitle: 'Validation en cours', waitSub: 'Adeeg valide les paiements entre 22 h et 23 h. Si vous avez payé, vous n’avez rien à faire. Sans paiement, vous ne recevez plus de courses à partir de 23 h et toute la journée de demain.',
     newRide: 'Nouvelle course !', paxAt: 'Passager à {k} km', trip: 'Trajet {k} km · espèces', accept: 'Accepter', decline: 'Refuser',
     tooLate: 'Trop tard : la course est partie vers un autre chauffeur.',
     goPick: 'Allez chercher {n}', route: 'Itinéraire', arrivedBtn: 'Je suis arrivé', waiting: '{n} vous attend', startBtn: 'Démarrer la course',
@@ -342,7 +342,7 @@ const T = {
     awayTitle: 'You were offline for {n} min', awayBack: 'Adeeg was no longer on screen. You are online again.',
     closedTitle: 'You are offline', closed: 'Adeeg was closed {n} min ago. Tap “Go online” to receive rides.', needPos: 'Your location is needed to receive rides.',
     today: 'Today', rides: 'rides', earned: 'earned', sub: 'subscription', free: 'Free', paid: 'Paid', unpaid: 'Not paid', freeUntil: 'Free until {d}. Then {p} a day, to pay with Waafi every day between 8 pm and 10 pm.', paidUntil: 'Subscription paid until {d}.',
-    payTitle: 'To pay tonight: {p}', payTo: ' to {n}', paySub: 'Pay with Waafi{n}, between 8 pm and 10 pm. Validated between 10 pm and 11 pm. Without payment, you stop receiving rides from 11 pm and all day tomorrow.', offShort: 'Removed', offTitle: 'Access removed for today', offSub: 'The Adeeg team removed you from today’s subscribers. You will not receive rides until 11 pm. For any question, contact the Adeeg team.', unpaidTitle: 'Subscription not validated', unpaidSub: 'You are not receiving rides. Pay {p} with Waafi{n}, between 8 pm and 10 pm. Validated between 10 pm and 11 pm, for the following day. Already paid? Contact the Adeeg team.', waitTitle: 'Validation in progress', waitSub: 'Adeeg validates payments between 10 pm and 11 pm. If you have paid, there is nothing more to do. Without payment, you stop receiving rides from 11 pm and all day tomorrow.',
+    payTitle: 'To pay tonight: {p}', payTo: ' to {n}', paySub: 'Pay with Waafi{n}, between 8 pm and 10 pm. Validated between 10 pm and 11 pm. Without payment, you stop receiving rides from 11 pm and all day tomorrow.', unpaidTitle: 'Subscription not validated', unpaidSub: 'You are not receiving rides. Pay {p} with Waafi{n}, between 8 pm and 10 pm. Validated between 10 pm and 11 pm, for the following day. Already paid? Contact the Adeeg team.', waitTitle: 'Validation in progress', waitSub: 'Adeeg validates payments between 10 pm and 11 pm. If you have paid, there is nothing more to do. Without payment, you stop receiving rides from 11 pm and all day tomorrow.',
     newRide: 'New ride!', paxAt: 'Passenger {k} km away', trip: 'Trip {k} km · cash', accept: 'Accept', decline: 'Decline',
     tooLate: 'Too late: the ride went to another driver.',
     goPick: 'Pick up {n}', route: 'Directions', arrivedBtn: 'I’ve arrived', waiting: '{n} is waiting for you', startBtn: 'Start ride',
@@ -389,7 +389,7 @@ const fdj = n => new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US').format
 const djToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 // Une journée d'abonnement va de 23 h à 23 h (app.sub_day côté serveur)
 const djDay = plus => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + plus));
-const subOk = d => !d.off && !!d.covered_until && djDay(3600e3) <= d.covered_until;
+const subOk = d => !!d.covered_until && djDay(3600e3) <= d.covered_until;
 const payTo = () => { const n = S.me && S.me.driver && S.me.driver.pay_to; return n ? t('payTo', { n: n.replace(/(..)(?=.)/g, '$1\u00a0') }) : ''; }; // numéro Waafi, connu seulement après l'inscription
 const feeRule = () => t('feeRule', { n: payTo() });
 const dayName = d => new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
@@ -810,19 +810,19 @@ function viewDriver() {
   const td = S.today || { rides: 0, earned: 0 };
   // Abonnement : gratuit, puis payé chaque soir pour le lendemain (dernier jour couvert : covered_until)
   const now = djToday(), covered = subOk(d), isFree = covered && d.covered_until === d.free_until, tonight = covered && d.covered_until === now, p = fdj(d.fee), n = payTo();
-  const why = d.off ? 'off' : 'unpaid', eve = !tonight ? '' : new Date(Date.now() + 3 * 3600e3).getUTCHours() >= 22 ? 'wait' : 'pay'; // paiement de 20 h à 22 h, validation de 22 h à 23 h (heure de Djibouti)
+  const eve = !tonight ? '' : new Date(Date.now() + 3 * 3600e3).getUTCHours() >= 22 ? 'wait' : 'pay'; // paiement de 20 h à 22 h, validation de 22 h à 23 h (heure de Djibouti)
   const on = S.wantOnline;
   const baj = d.vehicle === 'bajaaj', out = baj && !!myPos() && !inBalbala(myPos());
-  return { key: 'didle:' + lang + ':' + baj + ':' + out + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + d.covered_until + now + covered + d.off + eve + ':' + S.away + ':' + S.push + ':' + S.sound, html: `
+  return { key: 'didle:' + lang + ':' + baj + ':' + out + ':' + on + ':' + S.online + ':' + !!myPos() + ':' + td.rides + ':' + td.earned + ':' + d.covered_until + now + covered + eve + ':' + S.away + ':' + S.push + ':' + S.sound, html: `
     <h2><span class="led${S.online ? ' on' : ''}"></span>${esc(S.online ? t('isOnline') : t('isOffline'))}</h2>
     ${S.away ? `<div class="alert red" role="alert"><b>${esc(t(on ? 'awayTitle' : 'closedTitle', { n: S.away }))}</b>${esc(t(on ? 'awayBack' : 'closed', { n: S.away }))}</div>` : ''}
-    ${covered ? '' : `<div class="alert red" role="alert"><b>${esc(t(why + 'Title'))}</b>${esc(t(why + 'Sub', { p, n }))}</div>`}
+    ${covered ? '' : `<div class="alert red" role="alert"><b>${esc(t('unpaidTitle'))}</b>${esc(t('unpaidSub', { p, n }))}</div>`}
     ${eve ? `<div class="alert"><b>${esc(t(eve + 'Title', { p }))}</b>${esc(t(eve + 'Sub', { n }))}</div>` : ''}
     ${!covered ? '' : on && myPos() ? ringBox() : `<p class="hint">${esc(myPos() ? t('keepOpen') : t('needPos'))}</p>`}
     ${baj ? `<p class="${out ? 'err' : 'hint'}">${esc(t(out ? 'bajOut' : 'bajDriver'))}</p>` : ''}
     ${covered ? `<button class="cta ${on ? 'grey' : 'green'}" data-act="${on ? 'go-offline' : 'go-online'}">${esc(on ? t('goOffline') : t('goOnline'))}</button>` : ''}
     ${!myPos() ? `<button class="ghost" data-act="set-mypos">${esc(t('setMyPos'))}</button>` : ''}
-    <div class="stats"><div class="stat"><b>${esc(td.rides)}</b><small>${esc(t('rides'))}</small></div><div class="stat"><b>${esc(fdj(td.earned))}</b><small>${esc(t('earned'))}</small></div><div class="stat"><b>${esc(t(d.off ? 'offShort' : isFree ? 'free' : covered ? 'paid' : 'unpaid'))}</b><small>${esc(t('sub'))}</small></div></div>
+    <div class="stats"><div class="stat"><b>${esc(td.rides)}</b><small>${esc(t('rides'))}</small></div><div class="stat"><b>${esc(fdj(td.earned))}</b><small>${esc(t('earned'))}</small></div><div class="stat"><b>${esc(t(isFree ? 'free' : covered ? 'paid' : 'unpaid'))}</b><small>${esc(t('sub'))}</small></div></div>
     ${covered ? `<p class="due">${esc(isFree ? t('freeUntil', { d: dayName(d.free_until), p }) : t('paidUntil', { d: dayName(d.covered_until) }))}</p>` : ''}` };
 }
 
