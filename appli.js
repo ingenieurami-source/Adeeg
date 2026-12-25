@@ -662,7 +662,7 @@ let lastKey = '';
 function render(force) {
   $('langBtn').textContent = lang === 'fr' ? 'EN' : 'FR';
   document.documentElement.lang = lang;
-  $('modeTag').textContent = S.mode === 'driver' ? (lang === 'fr' ? 'Chauffeur' : 'Driver') : t('pilot');
+  $('modeTag').textContent = DRV ? (lang === 'fr' ? 'Chauffeur' : 'Driver') : t('pilot');
   banners();
   const sheet = $('sheet');
   if (!S.mode) { sheet.hidden = true; drawMap(); return; }
@@ -1171,10 +1171,12 @@ window.addEventListener('resize', () => { fitKey = ''; drawMap(); });
 
 // ---------- Démarrage ----------
 async function boot() {
+  const fresh = !store.get(TK) && !store.get(OLD_TK); // première ouverture : rien à demander au serveur
   S.token = store.get(TK) || store.get(OLD_TK) || getToken();
   startGps();
   loadPlaces(); loadInfo();
   render();
+  if (fresh) { start(); return; }
   try {
     let me = await rpc('whoami');
     if (S.token !== store.get(TK)) { // premier passage depuis la séparation : on garde l'ancien compte s'il est du bon type
