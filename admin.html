@@ -71,6 +71,15 @@ h2{font-size:20px;margin:22px 0 10px}
 .sub{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 0;border-top:1px solid var(--line)}
 .sub small{display:block;color:var(--muted)}
 .sub .acts{margin:0;align-items:center}
+.todo{width:100%;display:flex;align-items:center;gap:12px;text-align:left;margin-bottom:14px;min-height:64px}
+.todo span{flex:1}
+.todo b{display:block;font:700 17px/1.2 Poppins,sans-serif}
+.todo small{color:var(--muted)}
+.todo i{font:700 17px/32px Poppins,sans-serif;min-width:32px;height:32px;padding:0 9px;border-radius:16px;text-align:center;background:color-mix(in srgb,var(--muted) 18%,transparent)}
+.todo.on{border:2px solid var(--pri)}
+.todo.on i{background:var(--acc);color:#fff}
+.back{padding:0 0 6px;min-height:44px;font-weight:600;text-decoration:none}
+body.sub-page #places,body.sub-page #access{display:none}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -171,7 +180,23 @@ async function rpc(fn, args = {}) {
 }
 let tt; function toast(m) { const el = $('toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 3000); }
 
-let D = null, picked = null, confirm = null; // picked : liste choisie à la main
+let D = null, picked = 'approved', confirm = null; // picked : liste de chauffeurs affichée
+// « Chauffeurs à valider » s'ouvre à part (#a-valider) : le bouton retour du téléphone ramène à la page principale
+const onTodo = () => location.hash === '#a-valider';
+let mainY = 0, opened = false;
+function showPage() {
+  confirm = null;
+  document.body.classList.toggle('sub-page', onTodo());
+  if (D) render();
+  if (onTodo()) { scrollTo(0, 0); return; }
+  opened = false;
+  if (D) openPlaces();
+  if (pmap) { pmap.invalidateSize(); drawLabels(); }
+  scrollTo(0, mainY);
+}
+function openTodo() { mainY = scrollY; history.pushState(null, '', '#a-valider'); opened = true; showPage(); }
+function closeTodo() { if (opened) history.back(); else { history.replaceState(null, '', location.pathname + location.search); showPage(); } }
+addEventListener('popstate', showPage);
 
 // ---------- Connexion ----------
 let byCode = false; // vrai quand l'administrateur demande un code au lieu du mot de passe
@@ -278,35 +303,42 @@ function render() {
   const s = D.stats, ds = D.drivers;
   $('sub').textContent = `Connecté : ${D.name || ''} · mise à jour ${new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Africa/Djibouti' }).format(new Date())}`;
   const n = k => ds.filter(d => d.status === k).length;
-  const counts = { pending: n('pending'), approved: n('approved'), suspended: n('suspended'), removed: n('removed'), all: ds.length - n('removed') };
-  const filter = picked || (counts.pending ? 'pending' : 'approved'); // sans choix : la liste où il y a quelque chose à faire
-  const shown = ds.filter(d => filter === 'all' ? d.status !== 'removed' : d.status === filter);
+  if (onTodo()) { $('main').innerHTML = todoPage(s, ds); return; }
+  const counts = { approved: n('approved'), suspended: n('suspended'), removed: n('removed'), all: ds.length - n('removed') };
+  const shown = ds.filter(d => picked === 'all' ? d.status !== 'removed' : d.status === picked);
+  const due = s.to_validate, todo = s.pending + due, some = (x, w) => x ? `${x} ${w}${x > 1 ? 's' : ''}` : '';
   const tiles = [
     ['key', 'Abonnements reçus aujourd’hui', fdj(s.today_fees)],
     ['', 'Courses terminées aujourd’hui', `${s.today_done} / ${s.today_rides}`],
     ['', 'Encaissé par les chauffeurs aujourd’hui', fdj(s.today_revenue)],
     ['', 'Chauffeurs en ligne', `${s.online} / ${s.approved}`],
-    ['', 'Chauffeurs en attente', s.pending],
     ['', 'Passagers inscrits', s.passengers],
-    ['', 'Abonnements à valider', s.to_validate],
     ['', 'Abonnements reçus au total', fdj(s.fees_paid)],
     ['', 'Courses terminées au total', s.all_done]
   ];
   $('main').innerHTML = `
+    <button class="card todo ${todo ? 'on' : ''}" data-a="open-todo" type="button"><span><b>Chauffeurs à valider</b><small>${esc([some(s.pending, 'inscription'), some(due, 'abonnement')].filter(Boolean).join(' · ') || 'Rien à valider')}</small></span><i>${todo}</i><b aria-hidden="true">›</b></button>
     <div class="tiles">${tiles.map(([c, l, v]) => `<div class="card tile ${c}"><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join('')}</div>
-    ${subsBox(s, ds)}
     ${dayBox(ds)}
     <h2>Chauffeurs</h2>
-    <div class="filters">${[['pending', 'En attente'], ['approved', 'Validés'], ['suspended', 'Suspendus'], ['removed', 'Retirés'], ['all', 'Tous']].map(([k, l]) => `<button data-f="${k}" class="${filter === k ? 'sel' : ''}">${l} (${counts[k]})</button>`).join('')}</div>
+    <div class="filters">${[['approved', 'Validés'], ['suspended', 'Suspendus'], ['removed', 'Retirés'], ['all', 'Tous']].map(([k, l]) => `<button data-f="${k}" class="${picked === k ? 'sel' : ''}">${l} (${counts[k]})</button>`).join('')}</div>
     <div class="drivers">${shown.length ? shown.map(driverCard).join('') : '<p class="empty">Aucun chauffeur dans cette liste.</p>'}</div>
     <h2>Dernières courses</h2>
     <div class="card scroll" style="padding:4px 8px"><table><thead><tr><th>Heure</th><th>État</th><th>Véhicule</th><th>Destination</th><th>Passager</th><th>Chauffeur</th><th class="num">Prix</th><th></th></tr></thead><tbody>
     ${D.rides.length ? D.rides.map(rideRow).join('') : '<tr><td colspan="8" class="empty">Aucune course pour l’instant.</td></tr>'}</tbody></table></div>`;
 }
+// Page à part : inscriptions à valider, puis abonnements du soir
+function todoPage(s, ds) {
+  const list = ds.filter(d => d.status === 'pending');
+  return `<button class="link back" data-a="close-todo" type="button">← Retour</button>
+    <h2 style="margin-top:0">Nouvelles inscriptions (${list.length})</h2>
+    ${list.length ? `<div class="drivers">${list.map(driverCard).join('')}</div>` : '<div class="card subs"><p style="margin:0"><b>Aucune inscription à valider.</b></p></div>'}
+    ${subsBox(s, ds)}`;
+}
 // Abonnements du soir : paiement par Waafi de 20 h à 22 h, validation de 22 h à 23 h
 function subsBox(s, ds) {
   const list = ds.filter(d => d.status === 'approved' && d.pay_day), first = s.first_pay;
-  return `<h2>Abonnements à valider (${list.length})</h2><div class="card subs">
+  return `<h2>Abonnements du soir (${list.length})</h2><div class="card subs">
     <p>Les chauffeurs paient par Waafi${D.pay_to ? ' au <b>' + esc(D.pay_to.replace(/(..)(?=.)/g, '$1\u00a0')) + '</b>' : ''} entre 20 h et 22 h. Vérifiez vos paiements reçus, puis validez <b>entre 22 h et 23 h</b> : à 23 h, un chauffeur non validé ne reçoit plus de courses.</p>
     ${list.length ? list.map(d => { const c = confirm && confirm.kind === 'sub' && confirm.id === d.id, late = d.covered_until < subDay();
       return `<div class="sub"><span><b>${esc(d.name)}</b> · ${esc(d.plate)}<small>${esc(d.phone.replace('+253', '').replace(/(..)(?=.)/g, '$1 '))} · ${late ? 'bloqué · ' : ''}pour ${esc(dayText(d.pay_day))}</small></span><span class="acts">${c
@@ -363,7 +395,7 @@ async function load() {
     if (!me) { if (byCode) signupForm(); else loginForm(); return; }
     const st = await rpc('admin_state');
     if (!st.is_admin) { if (D) { location.reload(); return; } if (byCode) codeScreen(st.code); else loginForm(); return; }
-    D = st; render(); openPlaces(); openAccess();
+    D = st; document.body.classList.toggle('sub-page', onTodo()); render(); if (!onTodo()) openPlaces(); openAccess();
   } catch (e) { $('main').innerHTML = `<p class="err">Impossible de joindre Adeeg (${esc(e.code)}). Vérifiez la connexion puis appuyez sur Actualiser.</p>`; }
 }
 // ---------- Quartiers et lieux ----------
@@ -487,6 +519,8 @@ document.addEventListener('click', e => {
     case 'status': run('admin_set_driver', { p_driver: id, p_status: b.dataset.s }, { approved: 'Chauffeur validé', suspended: 'Chauffeur suspendu', removed: 'Chauffeur retiré' }[b.dataset.s]); break;
     case 'ask-suspend': confirm = { id, kind: 'suspend' }; render(); break;
     case 'ask-remove': confirm = { id, kind: 'remove' }; render(); break;
+    case 'open-todo': openTodo(); break;
+    case 'close-todo': closeTodo(); break;
     case 'ask-off': confirm = { id, kind: 'off' }; render(); break;
     case 'day-off': run('admin_day_access', { p_driver: id, p_allowed: false }, 'Retiré des abonnés du jour'); break;
     case 'day-on': run('admin_day_access', { p_driver: id, p_allowed: true }, 'Remis dans les abonnés du jour'); break;
