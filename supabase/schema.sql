@@ -166,9 +166,13 @@ returns int language sql immutable set search_path = pg_catalog as $$
   select case when v = 'taxi' then 200 else 100 end
 $$;
 
+create or replace function app.dj_now() -- heure de Djibouti
+returns timestamp language sql stable set search_path = pg_catalog as $$
+  select now() at time zone 'Africa/Djibouti'
+$$;
 create or replace function app.today()
-returns date language sql stable set search_path = pg_catalog as $$
-  select (now() at time zone 'Africa/Djibouti')::date
+returns date language sql stable set search_path = app, pg_temp as $$
+  select app.dj_now()::date
 $$;
 
 create or replace function app.in_dj(lat float8, lng float8)
@@ -211,8 +215,8 @@ end $$;
 -- Après la période gratuite, le chauffeur paie par Waafi chaque soir (20 h à 22 h) et l'administrateur valide de 22 h à 23 h.
 -- Une journée d'abonnement va de 23 h à 23 h : à 23 h, un chauffeur non validé ne reçoit plus de courses.
 create or replace function app.sub_day() -- journée d'abonnement en cours : après 23 h, c'est déjà celle du lendemain
-returns date language sql stable set search_path = pg_catalog as $$
-  select (now() at time zone 'Africa/Djibouti' + interval '1 hour')::date
+returns date language sql stable set search_path = app, pg_temp as $$
+  select (app.dj_now() + interval '1 hour')::date
 $$;
 create or replace function app.covered_until(p_account uuid) -- dernier jour gratuit ou payé
 returns date language sql stable security definer set search_path = app, pg_temp as $$
@@ -223,11 +227,13 @@ create or replace function app.covered(p_account uuid)
 returns boolean language sql stable security definer set search_path = app, pg_temp as $$
   select coalesce(app.covered_until(p_account) >= app.sub_day(), false)
 $$;
--- Jour que couvrirait un paiement reçu maintenant (vide : rien à payer, demain est déjà couvert)
+-- Jour que couvrirait une validation faite maintenant. La validation du lendemain ouvre à 20 h ; à 23 h, qui n'est pas validé
+-- est désactivé. Avant 20 h : vide, sauf pour un chauffeur désactivé que l'administrateur veut réactiver tout de suite.
 create or replace function app.pay_day(p_account uuid)
 returns date language sql stable security definer set search_path = app, pg_temp as $$
   select case when app.covered_until(p_account) > app.today() then null
-    when app.covered_until(p_account) = app.today() or extract(hour from now() at time zone 'Africa/Djibouti') >= 20 then app.today() + 1
+    when extract(hour from app.dj_now()) >= 20 then app.today() + 1
+    when app.covered_until(p_account) = app.today() then null
     else app.today() end
 $$;
 
@@ -751,7 +757,7 @@ begin
         'today_revenue', coalesce(sum(r.price) filter (where r.status = 'completed' and r.ended_at >= v_t0), 0),
         'today_fees', (select coalesce(sum(amount), 0) from app.daily_fees where paid_at >= v_t0),
         'fees_paid', (select coalesce(sum(amount), 0) from app.daily_fees),
-        'to_validate', (select count(*) from app.drivers where status = 'approved' and app.pay_day(account_id) is not null),
+        'to_validate', (select count(*) from app.drivers where status = 'approved' and app.pay_day(account_id) > app.today()),
         'first_pay', (select min(app.covered_until(account_id)) from app.drivers where status = 'approved'),
         'all_done', count(*) filter (where r.status = 'completed'),
         'all_revenue', coalesce(sum(r.price) filter (where r.status = 'completed'), 0))

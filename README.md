@@ -23,9 +23,9 @@ Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
    Il a 40 secondes pour accepter, sinon elle passe au suivant. Sans réponse au bout de 3 minutes, la recherche s'arrête.
 3. Le chauffeur va chercher le passager, démarre puis termine la course. Le passager paie en espèces et note le chauffeur.
 4. Aucune commission sur les courses. Le chauffeur paie un abonnement : 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj,
-   après 30 jours gratuits à partir de sa validation. Il paie par Waafi entre 20 h et 22 h ; l'administrateur vérifie et valide entre 22 h et 23 h
-   (`admin_subscription`, bouton « Chauffeurs à valider », qui ouvre une page à part : inscriptions et abonnements du soir). Une journée d'abonnement va de 23 h à 23 h (`app.sub_day`) : à 23 h, un chauffeur
-   non validé passe hors ligne et ne reçoit plus de courses. Une course en cours va jusqu'au bout. Montants : `app.fee`.
+   après 30 jours gratuits à partir de sa validation. Il paie par Waafi entre 20 h et 22 h ; l'administrateur vérifie et valide entre 22 h et 23 h (la validation ouvre à 20 h)
+   (`admin_subscription`, bouton « Chauffeurs à valider », qui ouvre une page à part : inscriptions et abonnements du soir). Une journée d'abonnement va de 23 h à 23 h (`app.sub_day`) : à 23 h, tout chauffeur
+   non validé depuis 20 h est désactivé, sauf pendant ses 30 jours gratuits. Il reste désactivé jusqu'à une nouvelle validation (liste « Désactivés »). Une course en cours va jusqu'au bout. Montants : `app.fee`.
    Le numéro Waafi affiché aux chauffeurs est dans la base, pas dans ce dépôt public : `update app.meta set pay_phone = '77…' where id = 1;`
 5. L'administrateur peut suspendre ou retirer un chauffeur. Retirer n'efface rien (`drivers.removed_at`) : liste « Retirés ». Il ne revient jamais tout seul : seulement quand l'administrateur le réintègre ou valide son abonnement.
 

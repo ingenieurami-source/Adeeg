@@ -57,7 +57,7 @@ h2{font-size:20px;margin:22px 0 10px}
 .badge{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--muted) 18%,transparent)}
 .badge.pending{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
 .badge.approved,.badge.completed{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
-.badge.suspended,.badge.removed,.badge.cancelled,.badge.no_driver{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
+.badge.suspended,.badge.removed,.badge.off,.badge.cancelled,.badge.no_driver{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
 .badge.active{background:color-mix(in srgb,var(--pri) 18%,transparent);color:var(--pri)}
 .d dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0;font-size:14px}
 .d dt{color:var(--muted)}
@@ -152,8 +152,8 @@ const ago = d => { if (!d) return 'jamais'; const s = (Date.now() - new Date(d))
 const djToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const dayText = d => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 const subDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 3600e3)); // de 23 h à 23 h
-const subText = d => { const t = subDay(), c = d.covered_until; return !d.free_until ? 'Gratuit 30 jours après la validation' : t <= d.free_until && c === d.free_until ? 'Gratuit jusqu’au ' + dayText(d.free_until) : c >= t ? 'Payé jusqu’au ' + dayText(c) : 'Non payé : ne reçoit pas de courses'; };
-const STATUS = { pending: 'En attente', approved: 'Validé', suspended: 'Suspendu', removed: 'Retiré' };
+const subText = d => { const t = subDay(), c = d.covered_until; return !d.free_until ? 'Gratuit 30 jours après la validation' : t <= d.free_until && c === d.free_until ? 'Gratuit jusqu’au ' + dayText(d.free_until) : c >= t ? 'Payé jusqu’au ' + dayText(c) : 'Non validé : ne reçoit pas de courses'; };
+const STATUS = { off: 'Désactivé', pending: 'En attente', approved: 'Validé', suspended: 'Suspendu', removed: 'Retiré' };
 const RIDE = { searching: 'Recherche', offered: 'Proposée', accepted: 'Acceptée', arrived: 'Chauffeur arrivé', in_progress: 'En cours', completed: 'Terminée', cancelled: 'Annulée', no_driver: 'Sans chauffeur' };
 const BY = { passenger: 'par le passager', driver: 'par le chauffeur', admin: 'par Adeeg', system: 'automatiquement' };
 const ERR = { BAD_NAME: 'Indiquez votre nom.', BAD_PHONE: 'Numéro invalide : 8 chiffres commençant par 77.', NOT_ALLOWED: 'Action non autorisée.', BAD_INPUT: 'Valeur invalide.', SUB_CHANGED: 'Déjà enregistré. Appuyez sur Actualiser.', BAD_PLACE: 'Écrivez le nom du quartier (2 à 50 lettres).', PLACE_EXISTS: 'Ce nom existe déjà.', OUT_OF_AREA: 'Ce point est hors de Djibouti.', RATE_LIMIT: 'La liste est pleine (500 lieux).', NETWORK: 'Connexion perdue.',
@@ -302,10 +302,10 @@ function codeScreen(code) {
 function render() {
   const s = D.stats, ds = D.drivers;
   $('sub').textContent = `Connecté : ${D.name || ''} · mise à jour ${new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Africa/Djibouti' }).format(new Date())}`;
-  const n = k => ds.filter(d => d.status === k).length;
+  const n = k => ds.filter(d => stateOf(d) === k).length;
   if (onTodo()) { $('main').innerHTML = todoPage(s, ds); return; }
-  const counts = { approved: n('approved'), suspended: n('suspended'), removed: n('removed'), all: ds.length - n('removed') };
-  const shown = ds.filter(d => picked === 'all' ? d.status !== 'removed' : d.status === picked);
+  const counts = { approved: n('approved'), off: n('off'), suspended: n('suspended'), removed: n('removed'), all: ds.length - n('removed') };
+  const shown = ds.filter(d => picked === 'all' ? d.status !== 'removed' : stateOf(d) === picked);
   const due = s.to_validate, todo = s.pending + due, some = (x, w) => x ? `${x} ${w}${x > 1 ? 's' : ''}` : '';
   const tiles = [
     ['key', 'Abonnements reçus aujourd’hui', fdj(s.today_fees)],
@@ -321,12 +321,15 @@ function render() {
     <div class="tiles">${tiles.map(([c, l, v]) => `<div class="card tile ${c}"><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join('')}</div>
     ${dayBox(ds)}
     <h2>Chauffeurs</h2>
-    <div class="filters">${[['approved', 'Validés'], ['suspended', 'Suspendus'], ['removed', 'Retirés'], ['all', 'Tous']].map(([k, l]) => `<button data-f="${k}" class="${picked === k ? 'sel' : ''}">${l} (${counts[k]})</button>`).join('')}</div>
+    <div class="filters">${[['approved', 'Validés'], ['off', 'Désactivés'], ['suspended', 'Suspendus'], ['removed', 'Retirés'], ['all', 'Tous']].map(([k, l]) => `<button data-f="${k}" class="${picked === k ? 'sel' : ''}">${l} (${counts[k]})</button>`).join('')}</div>
     <div class="drivers">${shown.length ? shown.map(driverCard).join('') : '<p class="empty">Aucun chauffeur dans cette liste.</p>'}</div>
     <h2>Dernières courses</h2>
     <div class="card scroll" style="padding:4px 8px"><table><thead><tr><th>Heure</th><th>État</th><th>Véhicule</th><th>Destination</th><th>Passager</th><th>Chauffeur</th><th class="num">Prix</th><th></th></tr></thead><tbody>
     ${D.rides.length ? D.rides.map(rideRow).join('') : '<tr><td colspan="8" class="empty">Aucune course pour l’instant.</td></tr>'}</tbody></table></div>`;
 }
+// Validé mais sans abonnement en cours (coupure de 23 h) : « off », désactivé
+const stateOf = d => d.status === 'approved' && d.covered_until < subDay() ? 'off' : d.status;
+const djHour = () => new Date(Date.now() + 3 * 3600e3).getUTCHours();
 // Page à part : inscriptions à valider, puis abonnements du soir
 function todoPage(s, ds) {
   const list = ds.filter(d => d.status === 'pending');
@@ -337,14 +340,14 @@ function todoPage(s, ds) {
 }
 // Abonnements du soir : paiement par Waafi de 20 h à 22 h, validation de 22 h à 23 h
 function subsBox(s, ds) {
-  const list = ds.filter(d => d.status === 'approved' && d.pay_day), first = s.first_pay, out = ds.some(d => d.status === 'removed' && d.free_until && d.pay_day);
+  const list = ds.filter(d => d.status === 'approved' && d.pay_day > djToday()), wait = djHour() < 20 ? ds.filter(d => d.status === 'approved' && d.covered_until === djToday()).length : 0, first = s.first_pay, out = ds.some(d => d.status === 'removed' && d.free_until && d.covered_until < subDay());
   return `<h2>Abonnements du soir (${list.length})</h2><div class="card subs">
-    <p>Les chauffeurs paient par Waafi${D.pay_to ? ' au <b>' + esc(D.pay_to.replace(/(..)(?=.)/g, '$1\u00a0')) + '</b>' : ''} entre 20 h et 22 h. Vérifiez vos paiements reçus, puis validez <b>entre 22 h et 23 h</b> : à 23 h, un chauffeur non validé ne reçoit plus de courses.</p>
+    <p>Les chauffeurs paient par Waafi${D.pay_to ? ' au <b>' + esc(D.pay_to.replace(/(..)(?=.)/g, '$1\u00a0')) + '</b>' : ''} entre 20 h et 22 h. Vérifiez vos paiements reçus, puis validez <b>entre 22 h et 23 h</b>. À 23 h, tout chauffeur non validé est désactivé, sauf pendant son mois gratuit.</p>
     ${list.length ? list.map(d => { const c = confirm && confirm.kind === 'sub' && confirm.id === d.id, late = d.covered_until < subDay();
-      return `<div class="sub"><span><b>${esc(d.name)}</b> · ${esc(d.plate)}<small>${esc(d.phone.replace('+253', '').replace(/(..)(?=.)/g, '$1 '))} · ${late ? 'bloqué · ' : ''}pour ${esc(dayText(d.pay_day))}</small></span><span class="acts">${c
+      return `<div class="sub"><span><b>${esc(d.name)}</b> · ${esc(d.plate)}<small>${esc(d.phone.replace('+253', '').replace(/(..)(?=.)/g, '$1 '))} · ${late ? 'désactivé · ' : ''}pour ${esc(dayText(d.pay_day))}</small></span><span class="acts">${c
         ? `<span>${esc(fdj(d.fee))} reçus ?</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="sub" data-id="${d.id}" data-d="${d.pay_day}">Oui, valider</button>`
         : `<button class="btn ok" data-a="ask-sub" data-id="${d.id}">${esc(fdj(d.fee))} reçus</button>`}</span></div>`; }).join('')
-      : `<p><b>Rien à valider pour l’instant.</b>${first ? ` Premier paiement : ${esc(dayText(first))} au soir.` : ''}</p>`}${out ? '<p style="margin-top:10px">Un chauffeur retiré a payé ? Il est dans la partie Chauffeurs, liste « Retirés ».</p>' : ''}</div>`;
+      : `<p><b>${wait ? `La validation ouvre ce soir à 20 h : ${wait} chauffeur${wait > 1 ? 's' : ''} à valider.` : 'Rien à valider pour l’instant.'}</b>${!wait && first >= djToday() ? ` Premier paiement : ${esc(dayText(first))} au soir.` : ''}</p>`}${out ? '<p style="margin-top:10px">Un chauffeur retiré a payé ? Il est dans la partie Chauffeurs, liste « Retirés ».</p>' : ''}</div>`;
 }
 // Tous ceux qui ont accès à l'application pour la journée en cours (de 23 h à 23 h), gratuits ou payés
 function dayBox(ds) {
@@ -365,13 +368,13 @@ function driverCard(d) {
   else if (c && c.kind === 'remove') acts = `<span>Retirer ${esc(d.name)} ? Il ne recevra plus de courses tant que vous ne le réintégrez pas.</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="status" data-id="${d.id}" data-s="removed">Oui, retirer</button>`;
   else if (c && c.kind === 'unsub') acts = `<span>Annuler le paiement de ${esc(d.name)} ?</span><button class="btn" data-a="no">Non</button><button class="btn red" data-a="unsub" data-id="${d.id}" data-d="${d.paid_day}">Oui, annuler</button>`;
   else if (d.status === 'pending') acts = `<button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Valider ce chauffeur</button>${remove}`;
-  else if (d.status === 'approved') acts = `<button class="btn" data-a="ask-suspend" data-id="${d.id}">Suspendre</button>${remove}${d.paid_day ? `<button class="btn" data-a="ask-unsub" data-id="${d.id}">Annuler le paiement</button>` : ''}`;
+  else if (c && c.kind === 'sub') acts = `<span>${esc(fdj(d.fee))} reçus ? ${esc(d.name)} sera ${d.status === 'removed' ? 'réintégré' : 'réactivé'}.</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="sub" data-id="${d.id}" data-d="${d.pay_day}">Oui, valider</button>`;
+  else if (d.status === 'approved') acts = `${stateOf(d) === 'off' && d.pay_day ? `<button class="btn ok" data-a="ask-sub" data-id="${d.id}">${esc(fdj(d.fee))} reçus</button>` : ''}<button class="btn" data-a="ask-suspend" data-id="${d.id}">Suspendre</button>${remove}${d.paid_day ? `<button class="btn" data-a="ask-unsub" data-id="${d.id}">Annuler le paiement</button>` : ''}`;
   else if (d.status === 'suspended') acts = `<button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Réactiver</button>${remove}`;
   else if (c && c.kind === 'back') acts = `<span>Réintégrer ${esc(d.name)} ?</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Oui, réintégrer</button>`;
-  else if (c && c.kind === 'sub') acts = `<span>${esc(fdj(d.fee))} reçus ? ${esc(d.name)} sera réintégré.</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="sub" data-id="${d.id}" data-d="${d.pay_day}">Oui, valider</button>`;
   // Retiré : il revient seulement si on le réintègre ou si on valide son abonnement (quand sa période est finie)
   else acts = `<button class="btn ok" data-a="ask-back" data-id="${d.id}">Réintégrer</button>${d.pay_day && d.free_until && d.covered_until < subDay() ? `<button class="btn ok" data-a="ask-sub" data-id="${d.id}">${esc(fdj(d.fee))} reçus</button>` : ''}`;
-  return `<div class="card d"><h3><span class="led${d.online ? ' on' : ''}" title="${d.online ? 'En ligne' : 'Hors ligne'}"></span>${esc(d.name)} <span class="badge ${d.status}">${STATUS[d.status] || ''}</span></h3>
+  return `<div class="card d"><h3><span class="led${d.online && stateOf(d) !== 'off' ? ' on' : ''}" title="${d.online && stateOf(d) !== 'off' ? 'En ligne' : 'Hors ligne'}"></span>${esc(d.name)} <span class="badge ${stateOf(d)}">${STATUS[stateOf(d)] || ''}</span></h3>
     <dl><dt>Téléphone</dt><dd><a href="tel:${esc(d.phone)}">${esc(d.phone)}</a></dd>
     <dt>Véhicule</dt><dd>${d.vehicle === 'taxi' ? 'Taxi' : 'Bajaaj'} · <b>${esc(d.plate)}</b>${d.model ? ' · ' + esc(d.model) : ''}</dd>
     <dt>Code</dt><dd>${esc(d.code)}</dd>
