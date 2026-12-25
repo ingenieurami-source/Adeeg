@@ -152,11 +152,11 @@ const ago = d => { if (!d) return 'jamais'; const s = (Date.now() - new Date(d))
 const djToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const dayText = d => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 const subDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Djibouti', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 3600e3)); // de 23 h à 23 h
-const subText = d => { const t = subDay(), c = d.covered_until; return !d.free_until ? 'Gratuit 30 jours après la validation' : t <= d.free_until && c === d.free_until ? 'Gratuit jusqu’au ' + dayText(d.free_until) : c >= t ? 'Payé jusqu’au ' + dayText(c) : 'Non validé : ne reçoit pas de courses'; };
+const subText = d => { const t = subDay(), c = d.covered_until; return t <= d.free_until && c === d.free_until ? 'Gratuit jusqu’au ' + dayText(d.free_until) : c >= t ? 'Payé jusqu’au ' + dayText(c) : d.status === 'pending' ? 'À payer dès sa validation' : 'Non validé : ne reçoit pas de courses'; };
 const STATUS = { off: 'Désactivé', pending: 'En attente', approved: 'Validé', suspended: 'Suspendu', removed: 'Retiré' };
 const RIDE = { searching: 'Recherche', offered: 'Proposée', accepted: 'Acceptée', arrived: 'Chauffeur arrivé', in_progress: 'En cours', completed: 'Terminée', cancelled: 'Annulée', no_driver: 'Sans chauffeur' };
 const BY = { passenger: 'par le passager', driver: 'par le chauffeur', admin: 'par Adeeg', system: 'automatiquement' };
-const ERR = { BAD_NAME: 'Indiquez votre nom.', BAD_PHONE: 'Numéro invalide : 8 chiffres commençant par 77.', NOT_ALLOWED: 'Action non autorisée.', BAD_INPUT: 'Valeur invalide.', SUB_CHANGED: 'Déjà enregistré. Appuyez sur Actualiser.', BAD_PLACE: 'Écrivez le nom du quartier (2 à 50 lettres).', PLACE_EXISTS: 'Ce nom existe déjà.', OUT_OF_AREA: 'Ce point est hors de Djibouti.', RATE_LIMIT: 'La liste est pleine (500 lieux).', NETWORK: 'Connexion perdue.',
+const ERR = { BAD_NAME: 'Indiquez votre nom.', BAD_PHONE: 'Numéro invalide : 8 chiffres commençant par 77.', NOT_ALLOWED: 'Action non autorisée.', BAD_INPUT: 'Valeur invalide.', BAD_DATE: 'Choisissez une date à partir d’aujourd’hui, dans l’année qui vient.', SUB_CHANGED: 'Déjà enregistré. Appuyez sur Actualiser.', BAD_PLACE: 'Écrivez le nom du quartier (2 à 50 lettres).', PLACE_EXISTS: 'Ce nom existe déjà.', OUT_OF_AREA: 'Ce point est hors de Djibouti.', RATE_LIMIT: 'La liste est pleine (500 lieux).', NETWORK: 'Connexion perdue.',
   WRONG_LOGIN: 'Numéro ou mot de passe incorrect.', WRONG_PASSWORD: 'Le mot de passe actuel est incorrect.', WEAK_PASSWORD: 'Mot de passe trop facile à deviner. Prenez au moins 8 caractères, avec des lettres, sans votre numéro ni le mot « adeeg ».', NO_PASSWORD: 'Créez d’abord votre mot de passe.' };
 
 // Jeton de l'appareil : localStorage si « Rester connecté », sinon sessionStorage (oublié à la fermeture)
@@ -336,18 +336,29 @@ function todoPage(s, ds) {
   return `<button class="link back" data-a="close-todo" type="button">← Retour</button>
     <h2 style="margin-top:0">Nouvelles inscriptions (${list.length})</h2>
     ${list.length ? `<div class="drivers">${list.map(driverCard).join('')}</div>` : '<div class="card subs"><p style="margin:0"><b>Aucune inscription à valider.</b></p></div>'}
-    ${subsBox(s, ds)}`;
+    ${subsBox(s, ds)}
+    ${freeBox()}`;
+}
+// Mois gratuit : une seule date de fin pour tous les chauffeurs
+function freeBox() {
+  const f = D.free_end, y = ' ' + f.slice(0, 4);
+  return `<h2>Mois gratuit</h2><div class="card subs">${confirm && confirm.kind === 'free'
+    ? `<p>Choisissez le dernier jour gratuit. Tous les chauffeurs seront gratuits jusqu’à cette date. Ensuite, ils paient chaque soir, les nouveaux aussi.</p>
+      <div class="addp"><input id="fend" type="date" aria-label="Dernier jour gratuit" min="${subDay()}" value="${f >= subDay() ? f : subDay()}"><button class="btn ok" data-a="free-save" type="button">Enregistrer</button><button class="btn" data-a="no" type="button">Annuler</button></div><div class="err" id="ferr" role="alert"></div>`
+    : `<p>${f >= subDay() ? `Gratuit pour tous jusqu’au <b>${esc(dayText(f) + y)}</b>. Ensuite, tous les chauffeurs paient chaque soir, les nouveaux aussi.` : `Terminé le <b>${esc(dayText(f) + y)}</b>. Un nouveau chauffeur s’abonne tout de suite, comme les anciens.`}</p>
+      <button class="btn" data-a="free-edit" type="button">Changer la date</button>`}</div>`;
 }
 // Abonnements du soir : paiement par Waafi de 20 h à 22 h, validation de 22 h à 23 h
 function subsBox(s, ds) {
-  const list = ds.filter(d => d.status === 'approved' && d.pay_day > djToday()), wait = djHour() < 20 ? ds.filter(d => d.status === 'approved' && d.covered_until === djToday()).length : 0, first = s.first_pay, out = ds.some(d => d.status === 'removed' && d.free_until && d.covered_until < subDay());
+  if (D.free_end > djToday()) return `<h2>Abonnements du soir (0)</h2><div class="card subs"><p style="margin:0"><b>Rien à valider pendant le mois gratuit.</b> Première validation : ${esc(dayText(D.free_end))}, de 20\u00a0h à 23\u00a0h.</p></div>`;
+  const list = ds.filter(d => d.status === 'approved' && d.pay_day > djToday()), wait = djHour() < 20 ? ds.filter(d => d.status === 'approved' && d.covered_until === djToday()).length : 0, out = ds.some(d => d.status === 'removed' && d.covered_until < subDay());
   return `<h2>Abonnements du soir (${list.length})</h2><div class="card subs">
-    <p>Les chauffeurs paient par Waafi${D.pay_to ? ' au <b>' + esc(D.pay_to.replace(/(..)(?=.)/g, '$1\u00a0')) + '</b>' : ''} entre 20 h et 22 h. Vérifiez vos paiements reçus, puis validez <b>entre 22 h et 23 h</b>. À 23 h, tout chauffeur non validé est désactivé, sauf pendant son mois gratuit.</p>
+    <p>Les chauffeurs paient par Waafi${D.pay_to ? ' au <b>' + esc(D.pay_to.replace(/(..)(?=.)/g, '$1\u00a0')) + '</b>' : ''} entre 20 h et 22 h. Vérifiez vos paiements reçus, puis validez <b>entre 22 h et 23 h</b>. À 23 h, tout chauffeur non validé est désactivé.</p>
     ${list.length ? list.map(d => { const c = confirm && confirm.kind === 'sub' && confirm.id === d.id, late = d.covered_until < subDay();
       return `<div class="sub"><span><b>${esc(d.name)}</b> · ${esc(d.plate)}<small>${esc(d.phone.replace('+253', '').replace(/(..)(?=.)/g, '$1 '))} · ${late ? 'désactivé · ' : ''}pour ${esc(dayText(d.pay_day))}</small></span><span class="acts">${c
         ? `<span>${esc(fdj(d.fee))} reçus ?</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="sub" data-id="${d.id}" data-d="${d.pay_day}">Oui, valider</button>`
         : `<button class="btn ok" data-a="ask-sub" data-id="${d.id}">${esc(fdj(d.fee))} reçus</button>`}</span></div>`; }).join('')
-      : `<p><b>${wait ? `La validation ouvre ce soir à 20 h : ${wait} chauffeur${wait > 1 ? 's' : ''} à valider.` : 'Rien à valider pour l’instant.'}</b>${!wait && first >= djToday() ? ` Premier paiement : ${esc(dayText(first))} au soir.` : ''}</p>`}${out ? '<p style="margin-top:10px">Un chauffeur retiré a payé ? Il est dans la partie Chauffeurs, liste « Retirés ».</p>' : ''}</div>`;
+      : `<p><b>${wait ? `La validation ouvre ce soir à 20 h : ${wait} chauffeur${wait > 1 ? 's' : ''} à valider.` : 'Rien à valider pour l’instant.'}</b></p>`}${out ? '<p style="margin-top:10px">Un chauffeur retiré a payé ? Il est dans la partie Chauffeurs, liste « Retirés ».</p>' : ''}</div>`;
 }
 // Tous ceux qui ont accès à l'application pour la journée en cours (de 23 h à 23 h), gratuits ou payés
 function dayBox(ds) {
@@ -373,7 +384,7 @@ function driverCard(d) {
   else if (d.status === 'suspended') acts = `<button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Réactiver</button>${remove}`;
   else if (c && c.kind === 'back') acts = `<span>Réintégrer ${esc(d.name)} ?</span><button class="btn" data-a="no">Non</button><button class="btn ok" data-a="status" data-id="${d.id}" data-s="approved">Oui, réintégrer</button>`;
   // Retiré : il revient seulement si on le réintègre ou si on valide son abonnement (quand sa période est finie)
-  else acts = `<button class="btn ok" data-a="ask-back" data-id="${d.id}">Réintégrer</button>${d.pay_day && d.free_until && d.covered_until < subDay() ? `<button class="btn ok" data-a="ask-sub" data-id="${d.id}">${esc(fdj(d.fee))} reçus</button>` : ''}`;
+  else acts = `<button class="btn ok" data-a="ask-back" data-id="${d.id}">Réintégrer</button>${d.pay_day && d.covered_until < subDay() ? `<button class="btn ok" data-a="ask-sub" data-id="${d.id}">${esc(fdj(d.fee))} reçus</button>` : ''}`;
   return `<div class="card d"><h3><span class="led${d.online && stateOf(d) !== 'off' ? ' on' : ''}" title="${d.online && stateOf(d) !== 'off' ? 'En ligne' : 'Hors ligne'}"></span>${esc(d.name)} <span class="badge ${stateOf(d)}">${STATUS[stateOf(d)] || ''}</span></h3>
     <dl><dt>Téléphone</dt><dd><a href="tel:${esc(d.phone)}">${esc(d.phone)}</a></dd>
     <dt>Véhicule</dt><dd>${d.vehicle === 'taxi' ? 'Taxi' : 'Bajaaj'} · <b>${esc(d.plate)}</b>${d.model ? ' · ' + esc(d.model) : ''}</dd>
@@ -522,7 +533,7 @@ document.addEventListener('click', e => {
   if (b.dataset.a.startsWith('place-')) { placeAction(b.dataset.a, id); return; }
   switch (b.dataset.a) {
     case 'no': confirm = null; render(); break;
-    case 'status': run('admin_set_driver', { p_driver: id, p_status: b.dataset.s }, { approved: b.textContent.includes('réintégrer') ? 'Chauffeur réintégré' : 'Chauffeur validé', suspended: 'Chauffeur suspendu', removed: 'Chauffeur retiré' }[b.dataset.s]); break;
+    case 'status': run('admin_set_driver', { p_driver: id, p_status: b.dataset.s }, { approved: b.textContent.includes('réintégrer') ? 'Chauffeur réintégré' : D.free_end < subDay() ? 'Chauffeur validé. Après son paiement, activez-le dans la liste « Désactivés ».' : 'Chauffeur validé', suspended: 'Chauffeur suspendu', removed: 'Chauffeur retiré' }[b.dataset.s]); break;
     case 'ask-suspend': confirm = { id, kind: 'suspend' }; render(); break;
     case 'ask-remove': confirm = { id, kind: 'remove' }; render(); break;
     case 'open-todo': openTodo(); break;
@@ -531,6 +542,8 @@ document.addEventListener('click', e => {
     case 'ask-back': confirm = { id, kind: 'back' }; render(); break;
     case 'ask-sub': confirm = { id, kind: 'sub' }; render(); break;
     case 'ask-unsub': confirm = { id, kind: 'unsub' }; render(); break;
+    case 'free-edit': confirm = { id: 'free', kind: 'free' }; render(); break;
+    case 'free-save': { const v = $('fend').value; if (!v || v < subDay()) { $('ferr').textContent = ERR.BAD_DATE; break; } run('admin_set_free_end', { p_date: v }, 'Date enregistrée'); break; }
     case 'sub': run('admin_subscription', { p_driver: id, p_day: b.dataset.d, p_paid: true }, 'Abonnement validé'); break;
     case 'unsub': run('admin_subscription', { p_driver: id, p_day: b.dataset.d, p_paid: false }, 'Paiement annulé'); break;
     case 'ask-cancel': confirm = { id, kind: 'cancel' }; render(); break;

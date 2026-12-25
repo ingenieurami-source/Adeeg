@@ -35,7 +35,7 @@ create table app.drivers (
   seen_at timestamptz,                    -- dernier signe de vie de l'application (même sans position)
   rating_sum int not null default 0,
   rating_count int not null default 0,
-  free_until date,                        -- dernier jour gratuit (fixé à la première validation)
+  free_until date,                        -- ancien mois gratuit par chauffeur, plus utilisé (voir meta.free_end)
   fees_paid int not null default 0,       -- ancien compteur, plus utilisé (voir daily_fees)
   removed_at timestamptz,                 -- chauffeur retiré par l'administrateur (son statut est alors « suspended »)
   off_day date                            -- ancien retrait jusqu'à 23 h, plus utilisé (voir removed_at)
@@ -85,8 +85,9 @@ create index rides_driver_idx on app.rides(driver_id, created_at desc);
 create index rides_offered_idx on app.rides(offered_to) where status = 'offered';
 
 create table app.meta (id int primary key, last_run timestamptz not null,
-  pay_phone text); -- numéro Waafi qui reçoit les abonnements : à écrire dans la base, jamais dans ce dépôt public
-insert into app.meta values (1, now() - interval '1 day');
+  pay_phone text, -- numéro Waafi qui reçoit les abonnements : à écrire dans la base, jamais dans ce dépôt public
+  free_end date not null default current_date + 30); -- dernier jour du mois gratuit, le même pour tous les chauffeurs
+insert into app.meta(id, last_run) values (1, now() - interval '1 day');
 
 -- Mot de passe de l'espace administrateur : seule l'empreinte est gardée, le mot de passe est illisible
 create table app.admin_logins (
@@ -220,8 +221,8 @@ returns date language sql stable set search_path = app, pg_temp as $$
 $$;
 create or replace function app.covered_until(p_account uuid) -- dernier jour gratuit ou payé
 returns date language sql stable security definer set search_path = app, pg_temp as $$
-  select greatest(d.free_until, (select max(f.day) from app.daily_fees f where f.driver_id = d.account_id and f.amount > 0))
-  from app.drivers d where d.account_id = p_account
+  select greatest((select free_end from app.meta where id = 1),
+    (select max(f.day) from app.daily_fees f where f.driver_id = p_account and f.amount > 0))
 $$;
 create or replace function app.covered(p_account uuid)
 returns boolean language sql stable security definer set search_path = app, pg_temp as $$
@@ -243,7 +244,7 @@ returns jsonb language sql stable security definer set search_path = app, pg_tem
     'name', a.name, 'phone', a.phone, 'lang', a.lang,
     'driver', (select jsonb_build_object('vehicle', d.vehicle, 'plate', d.plate, 'model', d.model,
         'status', case when d.removed_at is null then d.status else 'removed' end, 'online', d.online,
-        'fee', app.fee(d.vehicle), 'free_until', d.free_until, 'covered_until', app.covered_until(d.account_id),
+        'fee', app.fee(d.vehicle), 'free_until', (select free_end from app.meta where id = 1), 'covered_until', app.covered_until(d.account_id),
         'pay_to', (select pay_phone from app.meta where id = 1),
         'rating', case when d.rating_count > 0 then round(d.rating_sum::numeric / d.rating_count, 1) end,
         'rating_count', d.rating_count)
@@ -640,6 +641,11 @@ begin
 end $$;
 
 -- ---------- Notifications ----------
+-- Ce que l'application affiche avant l'inscription
+create or replace function public.app_info(p_token text default null)
+returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
+  select jsonb_build_object('free_end', free_end) from app.meta where id = 1
+$$;
 create or replace function public.push_key(p_token text default null)
 returns text language sql stable security definer set search_path = app, pg_temp as $$
   select public_key from app.push_keys where id = 1
@@ -746,6 +752,7 @@ begin
   if not a.is_admin then return jsonb_build_object('is_admin', false, 'code', a.code); end if;
   perform app.housekeep();
   return jsonb_build_object('is_admin', true, 'code', a.code, 'name', a.name, 'pay_to', (select pay_phone from app.meta where id = 1),
+    'free_end', (select free_end from app.meta where id = 1),
     'stats', (select jsonb_build_object(
         'passengers', (select count(*) from app.accounts where role = 'passenger'),
         'drivers', (select count(*) from app.drivers where removed_at is null),
@@ -758,7 +765,6 @@ begin
         'today_fees', (select coalesce(sum(amount), 0) from app.daily_fees where paid_at >= v_t0),
         'fees_paid', (select coalesce(sum(amount), 0) from app.daily_fees),
         'to_validate', (select count(*) from app.drivers where status = 'approved' and app.pay_day(account_id) > app.today()),
-        'first_pay', (select min(app.covered_until(account_id)) from app.drivers where status = 'approved'),
         'all_done', count(*) filter (where r.status = 'completed'),
         'all_revenue', coalesce(sum(r.price) filter (where r.status = 'completed'), 0))
       from app.rides r),
@@ -769,7 +775,7 @@ begin
           'pos_at', d.pos_at, 'push', exists (select 1 from app.push_subs u where u.account_id = d.account_id and u.active),
           'rating', case when d.rating_count > 0 then round(d.rating_sum::numeric / d.rating_count, 1) end,
           'rides', (select count(*) from app.rides z where z.driver_id = d.account_id and z.status = 'completed'),
-          'fee', app.fee(d.vehicle), 'free_until', d.free_until,
+          'fee', app.fee(d.vehicle), 'free_until', (select free_end from app.meta where id = 1),
           'covered_until', app.covered_until(d.account_id), 'pay_day', app.pay_day(d.account_id),
           'paid_day', (select max(f.day) from app.daily_fees f where f.driver_id = d.account_id and f.amount > 0 and f.day >= app.today()),
           'created_at', ac.created_at) as x
@@ -791,16 +797,27 @@ begin
   a := app.auth(p_token);
   if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
   if p_status not in ('pending','approved','suspended','removed') then raise exception 'BAD_INPUT'; end if;
-  -- Le premier mois gratuit (30 jours) commence à la première validation. Retirer n'efface rien : on peut remettre le chauffeur.
+  -- Valider un chauffeur après la fin du mois gratuit ne lui donne pas accès : il s'abonne d'abord. Retirer n'efface rien.
   update app.drivers set status = case when p_status = 'removed' then 'suspended' else p_status end,
-    removed_at = case when p_status = 'removed' then now() end, online = case when p_status = 'approved' then online else false end,
-    free_until = case when p_status = 'approved' then coalesce(free_until, app.today() + 30) else free_until end
+    removed_at = case when p_status = 'removed' then now() end, online = case when p_status = 'approved' then online else false end
   where account_id = p_driver;
   if not found then raise exception 'NOT_FOUND'; end if;
   -- Une course qu'on lui proposait repart tout de suite vers un autre chauffeur
   if p_status <> 'approved' then
     update app.rides set offer_expires_at = now() - interval '3 seconds' where offered_to = p_driver and status = 'offered';
   end if;
+  return public.admin_state(p_token);
+end $$;
+
+-- Dernier jour du mois gratuit, le même pour tous. Après, un nouveau chauffeur s'abonne tout de suite, comme les anciens.
+create or replace function public.admin_set_free_end(p_token text, p_date date)
+returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare a app.accounts;
+begin
+  a := app.auth(p_token);
+  if not a.is_admin then raise exception 'NOT_ALLOWED'; end if;
+  if p_date is null or p_date < app.sub_day() or p_date > app.today() + 366 then raise exception 'BAD_DATE'; end if;
+  update app.meta set free_end = p_date where id = 1;
   return public.admin_state(p_token);
 end $$;
 
@@ -1000,10 +1017,14 @@ grant execute on function public.admin_security(text) to anon, authenticated;
 grant execute on function public.admin_logout(text, boolean) to anon, authenticated;
 revoke all on all functions in schema app from public, anon, authenticated;
 revoke all on function public.push_key(text) from public;
+revoke all on function public.app_info(text) from public;
+revoke all on function public.admin_set_free_end(text, date) from public;
 revoke all on function public.save_push(text, text) from public;
 revoke all on function public.driver_alert(text) from public;
 revoke all on function public.test_push(text) from public;
 grant execute on function public.push_key(text) to anon, authenticated;
+grant execute on function public.app_info(text) to anon, authenticated;
+grant execute on function public.admin_set_free_end(text, date) to anon, authenticated;
 grant execute on function public.save_push(text, text) to anon, authenticated;
 grant execute on function public.driver_alert(text) to anon, authenticated;
 grant execute on function public.test_push(text) to anon, authenticated;
