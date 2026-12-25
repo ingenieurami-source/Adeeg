@@ -1,0 +1,46 @@
+{
+  "name": "Adeeg · taxis à Djibouti",
+  "short_name": "Adeeg",
+  "description": "Recevez des courses de taxi à Djibouti sur votre téléphone. Version pilote.",
+  "lang": "fr",
+  "start_url": "./?chauffeur",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f6fb2",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/Adeeg/",
+  "screenshots": [
+    {
+      "src": "ecran-offer.jpg",
+      "sizes": "540x1169",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Recevoir une course"
+    },
+    {
+      "src": "ecran-home.jpg",
+      "sizes": "540x1169",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "La carte de Djibouti"
+    }
+  ]
+}

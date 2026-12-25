@@ -5,6 +5,7 @@ Les bajaaj sont prévus dans une deuxième étape : tout est prêt, mais désact
 Elle s'ouvre depuis un lien sur le téléphone, sans passer par Google Play.
 
 - `index.html` : l'application passager et chauffeur (français et anglais)
+- `manifest.webmanifest`, `manifest-chauffeur.webmanifest`, `ecran-*.jpg` : installation sur le téléphone (icône, images de présentation). Le code QR de la fiche (`?chauffeur`) ouvre l'écran « Télécharger l'application », puis l'inscription
 - `admin.html` : l'espace d'administration (chauffeurs, abonnements, courses, quartiers)
 - `supabase/schema.sql` : la base de données et toute la logique des courses
 - `vendor/` : Leaflet 1.9.4 (carte), servi depuis le site lui-même

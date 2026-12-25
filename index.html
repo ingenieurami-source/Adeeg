@@ -6,7 +6,8 @@
 <title>Adeeg · taxis à Djibouti</title>
 <meta name="description" content="Commandez un taxi à Djibouti, au prix affiché avant la course. Version pilote.">
 <meta name="theme-color" content="#1f6fb2">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" id="mf" href="manifest.webmanifest">
+<script>if (/^\?chauffeur\b/.test(location.search)) document.getElementById("mf").href = "manifest-chauffeur.webmanifest"; // l’icône installée ouvre alors l’inscription chauffeur</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
@@ -185,6 +186,14 @@ label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 .alert.red{border-color:#c62828;background:light-dark(#fdecec,#421818)}
 .fee{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:16px;font-size:14px}
 .fee b{display:block;font-size:15px;margin-bottom:2px}
+.inst{text-align:center}
+.inst img{width:96px;height:96px;border-radius:22px;margin:6px auto 14px;display:block}
+.inst p{color:var(--muted);margin:8px 0 0}
+.inst .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:18px 0 6px}
+.inst .bar i{display:block;height:100%;width:0;background:var(--ok);transition:width 1s linear}
+.steps{list-style:none;margin:18px 0 0;padding:0;text-align:left;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:15px;background:var(--pri);color:#fff;font:700 15px/30px Poppins,sans-serif;text-align:center}
 .pilot{font-size:13px;color:var(--muted);margin-top:18px}
 </style>
 <div class="screen" id="screen" hidden></div>
@@ -268,7 +277,11 @@ const T = {
     history: 'Mes courses', noHistory: 'Aucune course pour l’instant.', st_completed: 'Terminée', st_cancelled: 'Annulée', st_no_driver: 'Sans chauffeur',
     menuProfile: 'Changer de profil', menuLang: 'English', menuHelp: 'Comment ça marche', menuCode: 'Code du compte', close: 'Fermer',
     help: 'Le passager choisit sa destination et voit le prix avant de commander. Le prix se calcule depuis sa position. La course est proposée au chauffeur libre le plus proche, qui a 40 secondes pour accepter ; sinon elle passe au suivant. Les bajaaj circulent uniquement à Balbala : ailleurs, l’app propose un taxi. Pendant ce pilote, le passager paie en espèces et le chauffeur garde tout le prix de la course.',
-    feeTitle: 'Combien paie le chauffeur ?', feeNow: 'L’abonnement est de 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj.', feeFree: 'C’est gratuit pour tous jusqu’au {d}. Ensuite, l’abonnement est de 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj.', feeRule: 'Aucune commission sur vos courses. {f} Payez chaque jour par Waafi{n}, entre 20 h et 22 h. Adeeg valide entre 22 h et 23 h. Sans paiement, l’application est bloquée à partir de 23 h et toute la journée suivante.',
+    feeTitle: 'Combien paie le chauffeur ?', instTitle: 'Téléchargez Adeeg', instSub: 'L’application est gratuite. Son icône s’ajoute sur l’écran de votre téléphone.', instBtn: 'Télécharger l’application', instReady: 'Installer maintenant', instWait: 'Préparation du téléchargement…', instWaitSub: 'Restez sur cette page, moins d’une minute.', instSkip: 'Continuer sans télécharger',
+    instGoing: 'Installation en cours…', instGoingSub: 'L’icône Adeeg va apparaître sur l’écran de votre téléphone.', instDone: 'Adeeg est installée', instDoneSub: 'Vous la trouverez sur l’écran de votre téléphone, avec vos autres applications.', instNext: 'Continuer l’inscription',
+    instHow: 'Installez Adeeg en 3 gestes', instA1: 'Touchez le menu ⋮ de votre navigateur, en haut ou en bas de l’écran.', instA2: 'Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».', instA3: 'Confirmez avec « Installer ».', instChrome: 'Ouvrir dans Chrome',
+    instI1: 'Touchez le bouton Partager : un carré avec une flèche vers le haut.', instI2: 'Choisissez « Sur l’écran d’accueil », puis « Ajouter ».', instI3: 'Fermez cette page et ouvrez Adeeg avec sa nouvelle icône pour vous inscrire.', instMenu: 'Télécharger l’application',
+    feeNow: 'L’abonnement est de 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj.', feeFree: 'C’est gratuit pour tous jusqu’au {d}. Ensuite, l’abonnement est de 200 FDJ par jour pour un taxi, 100 FDJ pour un bajaaj.', feeRule: 'Aucune commission sur vos courses. {f} Payez chaque jour par Waafi{n}, entre 20 h et 22 h. Adeeg valide entre 22 h et 23 h. Sans paiement, l’application est bloquée à partir de 23 h et toute la journée suivante.',
     pending: 'Compte en attente de validation', pendingSub: 'L’équipe Adeeg doit vérifier votre véhicule avant votre première course. Donnez-lui ce code :',
     suspended: 'Compte suspendu', suspendedSub: 'Contactez l’équipe Adeeg.', removed: 'Compte chauffeur retiré', removedSub: 'Vous ne recevez plus de courses. Pour toute question, contactez l’équipe Adeeg.',
     isOnline: 'En ligne', isOffline: 'Hors ligne', goOnline: 'Passer en ligne', goOffline: 'Passer hors ligne',
@@ -330,7 +343,11 @@ const T = {
     history: 'My rides', noHistory: 'No rides yet.', st_completed: 'Completed', st_cancelled: 'Cancelled', st_no_driver: 'No driver',
     menuProfile: 'Switch profile', menuLang: 'Français', menuHelp: 'How it works', menuCode: 'Account code', close: 'Close',
     help: 'The passenger picks a destination and sees the price before ordering. The price is measured from the passenger’s location. The ride goes to the nearest free driver, who has 40 seconds to accept; otherwise it moves to the next one. Bajaaj may only drive in Balbala: elsewhere the app offers a taxi. During this pilot the passenger pays in cash and the driver keeps the full fare.',
-    feeTitle: 'What does the driver pay?', feeNow: 'The subscription is 200 FDJ a day for a taxi, 100 FDJ for a bajaaj.', feeFree: 'It is free for all drivers until {d}. After that, the subscription is 200 FDJ a day for a taxi, 100 FDJ for a bajaaj.', feeRule: 'No commission on your rides. {f} Pay every day with Waafi{n}, between 8 pm and 10 pm. Adeeg validates it between 10 pm and 11 pm. Without payment, the app is blocked from 11 pm and all the next day.',
+    feeTitle: 'What does the driver pay?', instTitle: 'Download Adeeg', instSub: 'The app is free. Its icon is added to your phone’s home screen.', instBtn: 'Download the app', instReady: 'Install now', instWait: 'Preparing the download…', instWaitSub: 'Stay on this page, less than a minute.', instSkip: 'Continue without downloading',
+    instGoing: 'Installing…', instGoingSub: 'The Adeeg icon will appear on your phone’s screen.', instDone: 'Adeeg is installed', instDoneSub: 'You will find it on your phone, with your other apps.', instNext: 'Continue signing up',
+    instHow: 'Install Adeeg in 3 steps', instA1: 'Tap your browser’s ⋮ menu, at the top or bottom of the screen.', instA2: 'Choose “Install app” or “Add to Home screen”.', instA3: 'Confirm with “Install”.', instChrome: 'Open in Chrome',
+    instI1: 'Tap the Share button: a square with an arrow pointing up.', instI2: 'Choose “Add to Home Screen”, then “Add”.', instI3: 'Close this page and open Adeeg with its new icon to sign up.', instMenu: 'Download the app',
+    feeNow: 'The subscription is 200 FDJ a day for a taxi, 100 FDJ for a bajaaj.', feeFree: 'It is free for all drivers until {d}. After that, the subscription is 200 FDJ a day for a taxi, 100 FDJ for a bajaaj.', feeRule: 'No commission on your rides. {f} Pay every day with Waafi{n}, between 8 pm and 10 pm. Adeeg validates it between 10 pm and 11 pm. Without payment, the app is blocked from 11 pm and all the next day.',
     pending: 'Account awaiting approval', pendingSub: 'The Adeeg team must check your vehicle before your first ride. Give them this code:',
     suspended: 'Account suspended', suspendedSub: 'Please contact the Adeeg team.', removed: 'Driver account removed', removedSub: 'You no longer receive rides. For any question, contact the Adeeg team.',
     isOnline: 'Online', isOffline: 'Offline', goOnline: 'Go online', goOffline: 'Go offline',
@@ -808,7 +825,7 @@ function viewDriver() {
     return { key: 'ddone:' + r.id + ':' + lang, html: `<div class="center"><h2>${esc(t('collect', { p: fdj(r.price) }))}</h2><div class="big">${esc(fdj(r.price))}</div><p class="muted">${esc(t('collectSub'))}</p></div><button class="cta" data-act="done-ok">${esc(t('ok'))}</button>` };
   }
   if (d.status === 'pending') {
-    return { key: 'dpend:' + lang, html: `<h2>${esc(t('pending'))}</h2><p class="muted">${esc(t('pendingSub'))}</p><div class="big">${esc(me.code || '')}</div><div class="fee"><b>${esc(t('feeTitle'))}</b><span class="fee-rule">${esc(feeRule())}</span></div>` };
+    return { key: 'dpend:' + lang, html: `<h2>${esc(t('pending'))}</h2><p class="muted">${esc(t('pendingSub'))}</p><div class="big">${esc(me.code || '')}</div>${standalone() || isIos() || store.get(INST) ? '' : `<button class="cta grey" data-act="inst-open">${esc(t('instBtn'))}</button>`}<div class="fee"><b>${esc(t('feeTitle'))}</b><span class="fee-rule">${esc(feeRule())}</span></div>` };
   }
   if (d.status === 'suspended' || d.status === 'removed') {
     return { key: 'dsusp:' + d.status + lang, html: `<h2>${esc(t(d.status))}</h2><p class="muted">${esc(t(d.status + 'Sub'))}</p>` };
@@ -944,10 +961,44 @@ async function historyScreen() {
     $('hist').innerHTML = list.length ? list.map(r => `<div class="item"><b>${esc(r.dest.label || t('pinned'))}</b><b class="p">${esc(fdj(r.price))}</b><small>${esc(fmt.format(new Date(r.created_at)))} · ${esc(t(r.vehicle))}</small><small>${esc(t('st_' + r.status))}</small></div>`).join('') : `<p class="muted">${esc(t('noHistory'))}</p>`;
   } catch (e) { $('hist').innerHTML = `<p class="err">${esc(errText(e))}</p>`; }
 }
+// ---------- Télécharger l'application (installation par le navigateur) ----------
+const INST = 'adeeg.installed';
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let bip = null, inst = '', instAt = 0, instTimer = 0; // bip : proposition d'installation du navigateur
+// Chrome ne donne cette proposition qu'après un appui et 30 secondes passées sur la page
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; if (S.screen === 'inst' && ['', 'wait', 'how'].includes(inst)) installScreen(inst ? 'ready' : ''); });
+addEventListener('appinstalled', () => { bip = null; store.set(INST, '1'); if (S.screen === 'inst') installScreen('done'); });
+function installScreen(state) {
+  inst = state || ''; clearInterval(instTimer);
+  const steps = k => `<ol class="steps">${[1, 2, 3].map(i => `<li><span>${esc(t(k + i))}</span></li>`).join('')}</ol>`;
+  const btn = (label, cls) => `<button class="cta ${cls}" data-act="install">${esc(t(label))}</button>`;
+  const ios = isIos() && inst !== 'done';
+  const head = { wait: ['instWait', 'instWaitSub'], going: ['instGoing', 'instGoingSub'], done: ['instDone', 'instDoneSub'], how: ['instHow'] }[inst] || (ios ? ['instHow'] : ['instTitle', 'instSub']);
+  const next = S.me ? '' : `<button class="cta ${inst === 'done' ? 'green' : 'grey'}" data-act="inst-skip">${esc(t(['going', 'done'].includes(inst) ? 'instNext' : 'instSkip'))}</button>`;
+  showScreen(`${S.me ? `<button class="back" data-act="close">${esc(t('back'))}</button>` : ''}<div class="inst"><img src="icon-192.png" alt=""><h2>${esc(t(head[0]))}</h2>${head[1] ? `<p>${esc(t(head[1]))}</p>` : ''}
+    ${ios ? steps('instI') : inst === 'wait' ? '<div class="bar"><i id="ibar"></i></div>' : inst === 'how' ? steps('instA') + (/Android/.test(navigator.userAgent) ? `<a class="cta" href="intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end">${esc(t('instChrome'))}</a>` : '') : ''}
+    ${ios || ['wait', 'how', 'going', 'done'].includes(inst) ? '' : btn(inst === 'ready' ? 'instReady' : 'instBtn', 'green')}${next}</div>
+    <div class="row" style="margin-top:14px"><button class="pill" data-act="lang" style="justify-content:center">${lang === 'fr' ? 'English' : 'Français'}</button></div>`, 'inst');
+  if (inst === 'wait') {
+    const tick1 = () => {
+      const s = (performance.now() - instAt) / 1000, left = Math.max(8, 38 - instAt / 1000); // au moins 8 s après l'appui
+      if (s >= left) { installScreen('how'); return; }
+      if ($('ibar')) $('ibar').style.width = Math.min(96, 8 + 92 * s / left) + '%';
+    };
+    setTimeout(tick1, 30); instTimer = setInterval(tick1, 1000);
+  }
+}
+async function installNow() {
+  if (!bip) { instAt = performance.now(); installScreen('wait'); return; }
+  const e = bip; bip = null;
+  try { e.prompt(); const c = await e.userChoice; if (S.screen === 'inst' && inst !== 'done') installScreen(c && c.outcome === 'accepted' ? 'going' : 'how'); }
+  catch (x) { if (S.screen === 'inst') installScreen('how'); }
+}
 function menuScreen() {
   showScreen(`<button class="back" data-act="close">${esc(t('back'))}</button><h2>Menu</h2><div class="menu">
     <button data-act="history">${esc(t('history'))}<span>›</span></button>
     <button data-act="profile">${esc(t('menuProfile'))}<span>›</span></button>
+    ${standalone() ? '' : `<button data-act="inst-open">${esc(t('instMenu'))}<span>›</span></button>`}
     <button data-act="lang">${esc(t('menuLang'))}<span>›</span></button>
     <button data-act="help">${esc(t('menuHelp'))}<span>›</span></button></div>
     <p class="pilot">${esc(t('menuCode'))} : <b>${esc((S.me && S.me.code) || '')}</b> · ${esc((S.me && S.me.phone) || '')}</p><p class="pilot">${esc(t('pilotNote'))}</p>`, 'menu');
@@ -1086,7 +1137,8 @@ async function act(a, el) {
           keep.forEach(([id, val]) => { if (val != null && $(id)) $(id).value = val; });
           $('fConsent').checked = ok;
           if (v && $('fVeh')) { $('fVeh').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x.dataset.v === v.dataset.v)); $('bajNote').hidden = v.dataset.v !== 'bajaaj'; }
-        } else if (S.screen === 'welcome') welcome();
+        } else if (S.screen === 'inst') installScreen(inst);
+        else if (S.screen === 'welcome') welcome();
         else if (S.screen === 'menu') menuScreen();
         else if (S.screen === 'history') historyScreen();
         else if (S.screen === 'help') helpScreen();
@@ -1094,6 +1146,9 @@ async function act(a, el) {
       }
       case 'menu': menuScreen(); break;
       case 'close': hideScreen(); break;
+      case 'install': installNow(); break;
+      case 'inst-open': installScreen(); break;
+      case 'inst-skip': regForm('driver'); break;
       case 'welcome': welcome(); break;
       case 'choose': regForm(el.dataset.role); break;
       case 'profile': welcome(); break;
@@ -1313,7 +1368,7 @@ async function boot() {
         S.wantOnline = wake ? true : null; enablePush(false); if (wake) { keepAwake(true); liveAudio(true); history.replaceState(null, '', './'); } // sinon un rechargement remettrait en ligne
       }
       $('top').hidden = false; render(true); tick(); }
-    else if (/^\?chauffeur\b/.test(location.search)) regForm('driver'); // lien du code QR de la fiche chauffeur
+    else if (/^\?chauffeur\b/.test(location.search)) { if (standalone() || store.get(INST)) regForm('driver'); else installScreen(); } // code QR de la fiche chauffeur : télécharger, puis s'inscrire
     else welcome();
   } catch (e) {
     showScreen(`<div class="hero"><span class="tag">${esc(t('pilot'))}</span><h1>adeeg</h1><p>${esc(t('loadFail'))}</p></div><button class="cta" data-act="reload">${esc(t('retry'))}</button>`, 'fail');
